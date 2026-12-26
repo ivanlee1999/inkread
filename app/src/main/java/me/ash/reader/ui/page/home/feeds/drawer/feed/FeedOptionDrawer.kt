@@ -20,6 +20,8 @@ import androidx.compose.material.rememberModalBottomSheetState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +47,32 @@ import me.ash.reader.ui.ext.showToast
 import me.ash.reader.ui.interaction.alphaIndicationClickable
 import me.ash.reader.ui.page.home.feeds.FeedOptionView
 
+// A newsletter has fewer settings. Opening against the previous feed's height
+// can strand the sheet between anchors, leaving Back and the scrim inactive.
+@Composable
+internal fun FeedDrawerPresentation(
+    state: ModalBottomSheetState,
+    request: String?,
+    consume: (String) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(request) {
+        if (request == null) return@LaunchedEffect
+        try {
+            // The request and new feed are collected together. Let this layout
+            // install its new sheet anchors before starting the animation.
+            withFrameNanos { }
+            state.show()
+        } finally {
+            consume(request)
+        }
+    }
+    BackHandler(request != null || state.isVisible || state.targetValue != ModalBottomSheetValue.Hidden) {
+        request?.let(consume)
+        scope.launch { state.hide() }
+    }
+}
+
 @Composable
 fun FeedOptionDrawer(
     drawerState: ModalBottomSheetState = rememberModalBottomSheetState(initialValue = ModalBottomSheetValue.Hidden),
@@ -61,11 +89,7 @@ fun FeedOptionDrawer(
     val toastString = stringResource(R.string.rename_toast, feedOptionUiState.newName)
 
 
-    BackHandler(drawerState.isVisible) {
-        scope.launch {
-            drawerState.hide()
-        }
-    }
+    FeedDrawerPresentation(drawerState, feedOptionUiState.openRequest, feedOptionViewModel::consumeOpenRequest)
 
     BottomDrawer(
         drawerState = drawerState,

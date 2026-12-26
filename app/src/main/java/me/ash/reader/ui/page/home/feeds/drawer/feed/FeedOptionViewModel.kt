@@ -56,9 +56,16 @@ constructor(
 
     private val sourceChanges = Mutex()
 
-    suspend fun fetchFeed(feedId: String) = sourceChanges.withLock {
+    suspend fun fetchFeed(feedId: String, openDrawer: Boolean = false) = sourceChanges.withLock {
         val feed = rssService.get().findFeedById(feedId)
-        _feedOptionUiState.update { it.copy(feed = feed, selectedGroupId = feed?.groupId.orEmpty(), sourceSaveFailed = false) }
+        _feedOptionUiState.update {
+            it.copy(feed = feed, selectedGroupId = feed?.groupId.orEmpty(), sourceSaveFailed = false,
+                openRequest = feed?.id?.takeIf { openDrawer })
+        }
+    }
+
+    fun consumeOpenRequest(id: String) {
+        _feedOptionUiState.update { if (it.openRequest == id) it.copy(openRequest = null) else it }
     }
 
     fun showNewGroupDialog() {
@@ -235,6 +242,7 @@ constructor(
 }
 
 data class FeedOptionUiState(
+    val openRequest: String? = null,
     val sourceSaveFailed: Boolean = false,
     val feed: Feed? = null,
     val selectedGroupId: String = "",

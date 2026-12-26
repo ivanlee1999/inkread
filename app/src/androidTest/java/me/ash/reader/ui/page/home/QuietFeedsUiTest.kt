@@ -2,6 +2,19 @@ package me.ash.reader.ui.page.home
 
 import android.app.Notification
 import android.content.Context
+import android.view.KeyEvent
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.ExperimentalMaterialApi
+import androidx.compose.material.ModalBottomSheetState
+import androidx.compose.material.ModalBottomSheetValue
+import androidx.compose.material.rememberModalBottomSheetState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
+import me.ash.reader.ui.component.base.BottomDrawer
+import me.ash.reader.ui.page.home.feeds.drawer.feed.FeedDrawerPresentation
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -32,6 +45,39 @@ import org.junit.Test
 class QuietFeedsUiTest {
     @get:Rule val compose = createComposeRule()
     private val context: Context = ApplicationProvider.getApplicationContext()
+
+    @OptIn(ExperimentalMaterialApi::class)
+    @Test fun differentHeightSubscriptionsExpandAndBackDismissesOnlyTheDrawer() {
+        val request = mutableStateOf<String?>(null)
+        val newsletter = mutableStateOf(false)
+        var outerBacks = 0
+        lateinit var drawer: ModalBottomSheetState
+        compose.setContent {
+            drawer = rememberModalBottomSheetState(ModalBottomSheetValue.Hidden, skipHalfExpanded = true)
+            BackHandler { outerBacks++ }
+            FeedDrawerPresentation(drawer, request.value) { if (it == request.value) request.value = null }
+            BottomDrawer(drawerState = drawer, sheetContent = {
+                Spacer(Modifier.height(if (newsletter.value) 96.dp else 290.dp))
+            })
+        }
+        for (id in listOf("newsletter", "regular", "newsletter")) {
+            compose.runOnIdle {
+                newsletter.value = id == "newsletter"
+                request.value = id
+            }
+            compose.waitForIdle()
+            compose.runOnIdle {
+                assertEquals(ModalBottomSheetValue.Expanded, drawer.currentValue)
+                assertNull(request.value)
+            }
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            compose.waitForIdle()
+            compose.runOnIdle {
+                assertEquals(ModalBottomSheetValue.Hidden, drawer.currentValue)
+                assertEquals(0, outerBacks)
+            }
+        }
+    }
 
     @Test fun sourceAndSelectionRemainAvailableWithoutAnAnnotationsMenuItem() {
         var chosen = false

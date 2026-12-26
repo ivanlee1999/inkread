@@ -357,10 +357,7 @@ fun FeedsPage(
                                 }
                         },
                         onPublicationOptions = { id ->
-                            scope.launch {
-                                feedOptionViewModel.fetchFeed(id)
-                                feedDrawerState.show()
-                            }
+                            scope.launch { feedOptionViewModel.fetchFeed(id, openDrawer = true) }
                         },
                         onRefresh = doSync,
                     )
