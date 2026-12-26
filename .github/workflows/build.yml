@@ -2,15 +2,8 @@ name: Build APK
 
 on:
   workflow_dispatch:
-    inputs:
-      publish-release:
-        description: Publish this branch commit as an InkRead release
-        type: boolean
-        default: false
   push:
     branches: [main]
-    # One approved publication; other release versions still require manual dispatch.
-    tags: [v0.16.25]
     paths-ignore:
       - '*.md'
       - '.github/**'
@@ -40,19 +33,12 @@ jobs:
         run: sdkmanager --install "platforms;android-36" "build-tools;35.0.0"
       - name: Validate and build optimized APK
         run: ./gradlew --no-daemon --max-workers=2 testGithubDebugUnitTest lintGithubRelease assembleGithubRelease
-      - name: Verify APK and write checksum
-        run: |
-          APK=$(find app/build/outputs/apk/github/release -name '*.apk' -type f)
-          test -n "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
-          (cd "$(dirname "$APK")" && sha256sum "$(basename "$APK")" > "$(basename "$APK").sha256")
-      - name: Upload APK artifact
+      - name: Upload unsigned APK for offline release signing
         uses: actions/upload-artifact@v4
         with:
-          name: inkread-release-${{ github.sha }}
-          path: |
-            app/build/outputs/apk/github/release/*.apk
-            app/build/outputs/apk/github/release/*.sha256
+          name: inkread-unsigned-${{ github.sha }}
+          path: app/build/outputs/apk/github/release/*.apk
+          if-no-files-found: error
           retention-days: 30
       - name: Upload validation reports
         if: always()
@@ -64,39 +50,3 @@ jobs:
             app/build/reports/lint-results-*
             app/schemas/me.ash.reader.infrastructure.db.AndroidDatabase/**
           if-no-files-found: ignore
-
-  release:
-    needs: build
-    if: (github.event_name == 'workflow_dispatch' && inputs.publish-release) || (github.event_name == 'push' && github.ref == 'refs/tags/v0.16.25')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: inkread-release-${{ github.sha }}
-          path: ./apk
-      - name: Publish verified branch build
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          COMMIT=$(git rev-parse --short HEAD)
-          VERSION=$(awk -F '"' '/versionName =/ {print $2; exit}' app/build.gradle.kts)
-          test -n "$VERSION"
-          PUBLISH_TARGET=(--target "${{ github.sha }}")
-          if [ "${{ github.ref }}" = "refs/tags/v0.16.25" ]; then
-            test "$VERSION" = "0.16.25"
-            TAG="v0.16.25"
-            # The approved annotated tag already exists. Verify its remote target and avoid
-            # the redundant --target parameter that failed during the previous publication.
-            test "$(git ls-remote origin "refs/tags/${TAG}^{}" | cut -f1)" = "${{ github.sha }}"
-            PUBLISH_TARGET=(--verify-tag)
-          else
-            TAG="v$(date -u +%Y%m%d-%H%M)-${COMMIT}"
-          fi
-          NOTES="docs/releases/${VERSION}.md"
-          test -s "$NOTES"
-          printf 'Built by GitHub Actions from commit %s.\n\n' '${{ github.sha }}' > release-notes.md
-          cat "$NOTES" >> release-notes.md
-          gh release create "$TAG" "${PUBLISH_TARGET[@]}" --title "InkRead $VERSION ($COMMIT)" --notes-file release-notes.md ./apk/*.apk ./apk/*.sha256

@@ -1,5 +1,3 @@
-import java.io.FileInputStream
-import java.util.Properties
 import org.jetbrains.kotlin.compose.compiler.gradle.ComposeFeatureFlag
 
 plugins {
@@ -24,18 +22,6 @@ fun fetchGitCommitHash(): String {
 
 val gitCommitHash = fetchGitCommitHash()
 val parserSmoke = providers.gradleProperty("parserSmoke").orNull == "true"
-val keyProps = Properties()
-val releaseKeyPropsFile: File = rootProject.file("signature/keystore_release.properties")
-val debugKeyPropsFile: File = rootProject.file("signature/keystore.properties")
-
-
-if (releaseKeyPropsFile.exists()) {
-    println("Loading keystore properties from ${releaseKeyPropsFile.absolutePath}")
-    keyProps.load(FileInputStream(releaseKeyPropsFile))
-} else if (debugKeyPropsFile.exists()) {
-    keyProps.load(FileInputStream(debugKeyPropsFile))
-}
-
 android {
     compileSdk = 36
     // Opt-in exact minified-release parser runtime smoke; ordinary instrumentation stays debug.
@@ -50,8 +36,8 @@ android {
         applicationId = "me.ash.reader"
         minSdk = 26
         targetSdk = 34
-        versionCode = 71
-        versionName = "0.17.0"
+        versionCode = 72
+        versionName = "0.17.1"
 
         buildConfigField(
             "String",
@@ -74,19 +60,13 @@ android {
         create("github") {
             isDefault = true
             dimension = "channel"
+            // Android 9 introduced APK Signature Scheme v3 and signing-key rotation.
+            minSdk = 28
         }
         create("fdroid") { dimension = "channel" }
         create("googlePlay") {
             dimension = "channel"
             applicationIdSuffix = ".google.play"
-        }
-    }
-    signingConfigs {
-        create("release") {
-            keyAlias = keyProps["keyAlias"] as String?
-            keyPassword = keyProps["keyPassword"] as String?
-            storeFile = keyProps["storeFile"]?.let { file(it as String) }
-            storePassword = keyProps["storePassword"] as String?
         }
     }
     lint { disable.addAll(listOf("MissingTranslation", "ExtraTranslation")) }
@@ -99,9 +79,10 @@ android {
                 "proguard-rules.pro",
                 "proguard-readability.pro",
             )
-            signingConfig = signingConfigs.getByName("release")
+            // GitHub releases are signed offline with the release signing lineage.
+            // Only the local instrumentation variant uses a disposable debug signer.
+            if (parserSmoke) signingConfig = signingConfigs.getByName("debug")
         }
-        all { signingConfig = signingConfigs.getByName("release") }
     }
     applicationVariants.all {
         outputs.all {

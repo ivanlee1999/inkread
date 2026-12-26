@@ -16,5 +16,5 @@ jobs:
 
             - uses: actions/upload-artifact@v4
               with:
-                  name: github-${{ github.sha }}
+                  name: inkread-unsigned-${{ github.sha }}
                   path: app/build/outputs/apk/github/release/*.apk
