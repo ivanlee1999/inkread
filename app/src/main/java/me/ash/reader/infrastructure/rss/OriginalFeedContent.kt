@@ -7,6 +7,8 @@ import java.net.URLDecoder
 import java.util.UUID
 import org.jsoup.Jsoup
 
+private val imageAttributes = listOf("src", "srcset", "data-src", "data-srcset", "data-lazy-src", "data-lazy-srcset", "data-original")
+
 // Some Atom publishers emit an empty content element alongside a useful summary.
 // Inspect a copy only. The chosen source keeps its original markup and signed links.
 internal fun String?.usableFeedPart(): String? {
@@ -16,7 +18,13 @@ internal fun String?.usableFeedPart(): String? {
     body.select("script,style,noscript,template,[hidden],[aria-hidden=true]").remove()
     return raw.takeIf {
         body.text().any { !it.isWhitespace() && it != '\u200b' && it != '\ufeff' } ||
-            body.selectFirst("img[src],img[srcset],img[data-src],video,audio,iframe,svg") != null
+            body.selectFirst("video,audio,iframe,svg") != null ||
+            body.select("img,picture source").any { image ->
+                imageAttributes.any { attribute ->
+                    val value = image.attr(attribute).trim()
+                    value.isNotEmpty() && !value.equals("null", ignoreCase = true)
+                }
+            }
     }
 }
 

@@ -114,7 +114,7 @@ fun SettingsPage(
                 }
                 item {
                     SelectableSettingGroupItem(
-                        title = "Annotations & Readwise",
+                        title = stringResource(R.string.source_highlights_settings),
                         desc = "Local highlights, notes and optional Readwise export",
                         icon = Icons.Outlined.TipsAndUpdates,
                         onClick = navigateToReadwise,

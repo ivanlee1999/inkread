@@ -763,6 +763,55 @@ class ArticleListReaderViewModelTest {
         assertNull(ReaderState(link = "https://example.com/article", isNewsletter = true, content = failed).savedLibrarySnapshot())
     }
 
+    @Test fun `previewing each source leaves the subscription alone and restores the default on reopen`() = runTest(dispatcher) {
+        val story = article("Trial").let { it.copy(feed = it.feed.copy(displayMode = "server")) }
+        val f = fixture(story)
+        val original = "<p>Original body</p>"
+        val full = "<article><p>A more complete story with a different ending.</p></article>"
+        whenever(f.cache.readOriginalFeedContent(eq(story.article), any())).thenReturn(Result.success(original))
+        whenever(f.cache.readOrFetchFullContent(any<Article>(), any())).thenReturn(Result.success(full))
+        f.viewModel.initData(story.article.id); runCurrent()
+        f.viewModel.renderOriginalContent(SourceScope.ARTICLE); runCurrent()
+        assertEquals(original, f.viewModel.readerStateStateFlow.value.content.documentBody)
+        f.viewModel.renderServerContent(SourceScope.ARTICLE); runCurrent()
+        assertEquals(story.article.rawDescription, f.viewModel.readerStateStateFlow.value.content.documentBody)
+        f.viewModel.renderFullContent(scope = SourceScope.ARTICLE); runCurrent()
+        assertEquals(full, f.viewModel.readerStateStateFlow.value.content.documentBody)
+        f.viewModel.initData(story.article.id); runCurrent()
+        assertEquals(story.article.rawDescription, f.viewModel.readerStateStateFlow.value.content.documentBody)
+        assertEquals(SubscriptionDisplayMode.SERVER, f.feeds[story.feed.id]?.selectedDisplayMode)
+        verify(f.repository, never()).rememberDisplayMode(any(), any())
+    }
+
+    @Test fun `a shorter extraction cannot displace the open original even when it beats the server preview`() = runTest(dispatcher) {
+        val story = article("Teaser")
+        val f = fixture(story)
+        val original = "<p>Original full article with a photo and a complete ending.</p><img src='https://example.com/p.jpg'>"
+        whenever(f.cache.readOriginalFeedContent(eq(story.article), any())).thenReturn(Result.success(original))
+        whenever(f.cache.readOrFetchFullContent(any<Article>(), any())).thenReturn(Result.success("<p>A longer teaser than the server preview.</p>"))
+        f.viewModel.initData(story.article.id); runCurrent()
+        f.viewModel.renderOriginalContent(); runCurrent()
+        f.viewModel.renderFullContent(scope = SourceScope.ARTICLE); runCurrent()
+        val visible = f.viewModel.readerStateStateFlow.value.content as ReaderState.Description
+        assertTrue(visible.originalFeed && visible.fallback)
+        assertEquals(original, visible.content)
+    }
+
+    @Test fun `failed article-only full text leaves the selected original RSS intact`() = runTest(dispatcher) {
+        val story = article("OriginalKept")
+        val f = fixture(story)
+        val original = "<p>Full feed body on screen</p>"
+        whenever(f.cache.readOriginalFeedContent(eq(story.article), any())).thenReturn(Result.success(original))
+        whenever(f.cache.readOrFetchFullContent(any<Article>(), any())).thenReturn(Result.failure(FileNotFoundException()))
+        f.viewModel.initData(story.article.id); runCurrent()
+        f.viewModel.renderOriginalContent(); runCurrent()
+        f.viewModel.renderFullContent(scope = SourceScope.ARTICLE); runCurrent()
+        val visible = f.viewModel.readerStateStateFlow.value.content as ReaderState.Description
+        assertTrue(visible.originalFeed && visible.fallback)
+        assertEquals(original, visible.content)
+        assertEquals(SubscriptionDisplayMode.ORIGINAL, f.feeds[story.feed.id]?.selectedDisplayMode)
+    }
+
     @Test fun `explicit local mode survives extraction failure and affects later articles only in its subscription`() = runTest(dispatcher) {
         val first = article("ModeA")
         val next = article("ModeNext").let { it.copy(article = it.article.copy(feedId = first.feed.id), feed = first.feed) }

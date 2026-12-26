@@ -13,6 +13,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class GoogleReaderResponseTest {
+    @Test fun skipsMissingCanonicalLinksAndTakesTheFirstUsableAlternate() {
+        val item = com.google.gson.Gson().fromJson(
+            """{"canonical":[null,{"href":" "}],"alternate":[null,{},{"href":"https://example.org/read"}]}""",
+            me.ash.reader.infrastructure.rss.provider.greader.GoogleReaderDTO.Item::class.java)
+        assertEquals("https://example.org/read", item.articleUrl())
+    }
+
     @Test fun handlesAlternateServerBodiesWithoutDiscardingRicherSummaries() {
         fun body(json: String) = com.google.gson.Gson().fromJson(json,
             me.ash.reader.infrastructure.rss.provider.greader.GoogleReaderDTO.Item::class.java).feedBody()

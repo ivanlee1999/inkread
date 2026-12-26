@@ -1,5 +1,7 @@
 package me.ash.reader.ui.page.home.feeds.subscribe
 
+import me.ash.reader.domain.model.feed.SubscriptionChoice
+
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -99,25 +101,10 @@ constructor(
         }
     }
 
-    fun toggleParseFullContentPreset() {
+    fun chooseReadingSource(choice: SubscriptionChoice) {
         _subscribeState.update { state ->
-            when (state) {
-                is SubscribeState.Configure -> if (state.newsletter) state else
-                    state.copy(fullContent = !state.fullContent, browser = false)
-
-                else -> state
-            }
-        }
-    }
-
-    fun toggleOpenInBrowserPreset() {
-        _subscribeState.update { state ->
-            when (state) {
-                is SubscribeState.Configure -> if (state.newsletter) state else
-                    state.copy(browser = !state.browser, fullContent = false)
-
-                else -> state
-            }
+            if (state !is SubscribeState.Configure || state.newsletter || state.pending != null) state
+            else state.copy(source = choice)
         }
     }
 
@@ -135,7 +122,7 @@ constructor(
             when (state) {
                 is SubscribeState.Idle -> state.copy(newsletter = !state.newsletter, errorMessage = null)
                 is SubscribeState.Configure -> state.copy(newsletter = !state.newsletter,
-                    fullContent = false, browser = false, errorMessage = null)
+                    source = null, errorMessage = null)
                 else -> state
             }
         }
@@ -205,27 +192,34 @@ constructor(
 
     fun subscribe() {
         val state = _subscribeState.value
-        if (state !is SubscribeState.Configure) return
-
+        if (state !is SubscribeState.Configure || state.pending != null) return
+        val request = Any()
+        if (!_subscribeState.compareAndSet(state, state.copy(pending = request, errorMessage = null))) return
+        val repository = rssService.get()
         applicationScope.launch {
-            val searchedFeed = state.searchedFeed
-            try { rssService
-                .get()
-                .subscribe(
-                    searchedFeed = searchedFeed,
+            try {
+                repository.subscribe(
+                    searchedFeed = state.searchedFeed,
                     feedLink = state.feedLink,
                     groupId = state.selectedGroupId,
                     isNotification = state.notification,
                     isFullContent = state.fullContent && !state.newsletter,
                     isBrowser = state.browser && !state.newsletter,
                     isNewsletter = state.newsletter,
+                    displayMode = state.source?.mode?.takeUnless { state.newsletter },
                 )
-                hideDrawer()
+                _subscribeState.update { live ->
+                    if (live is SubscribeState.Configure && live.pending === request) SubscribeState.Hidden else live
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
                 // Backend exception messages may contain the entire private feed URL.
-                _subscribeState.value = state.copy(errorMessage = "The feed could not be added. Check your connection and try again.")
+                _subscribeState.update { live ->
+                    if (live is SubscribeState.Configure && live.pending === request) live.copy(
+                        pending = null, errorMessage = "The feed could not be added. Check your connection and try again."
+                    ) else live
+                }
             }
         }
     }
@@ -326,10 +320,13 @@ sealed interface SubscribeState {
         val feedLink: String,
         val groups: List<Group> = emptyList(),
         val notification: Boolean = false,
-        val fullContent: Boolean = false,
-        val browser: Boolean = false,
+        val source: SubscriptionChoice? = null,
+        val pending: Any? = null,
         val selectedGroupId: String,
         val newsletter: Boolean = false,
         val errorMessage: String? = null,
-    ) : SubscribeState, Visible
+    ) : SubscribeState, Visible {
+        val fullContent get() = source == SubscriptionChoice.FULL
+        val browser get() = source == SubscriptionChoice.BROWSER
+    }
 }

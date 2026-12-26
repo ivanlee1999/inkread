@@ -1,5 +1,7 @@
 package me.ash.reader.ui.page.home.feeds.drawer.feed
 
+import me.ash.reader.domain.model.feed.SubscriptionChoice
+import me.ash.reader.domain.service.LocalRssService
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
@@ -92,15 +94,19 @@ fun FeedOptionDrawer(
                     )
                 }
                 Spacer(modifier = Modifier.height(16.dp))
+                val supportsServer = feedOptionViewModel.rssService.get() !is LocalRssService
                 FeedOptionView(
                     link = feed?.url ?: stringResource(R.string.unknown),
                     groups = feedOptionUiState.groups,
                     selectedAllowNotificationPreset = feedOptionUiState.feed?.isNotification
                         ?: false,
-                    selectedParseFullContentPreset = feedOptionUiState.feed?.isFullContent ?: false,
-                    selectedOpenInBrowserPreset = feedOptionUiState.feed?.isBrowser ?: false,
+                    supportsServer = supportsServer,
+                    selectedSource = SubscriptionChoice.current(supportsServer, feed?.selectedDisplayMode,
+                        fullContent = feed?.isFullContent == true, browser = feed?.isBrowser == true),
+                    onSourceChange = feedOptionViewModel::chooseReadingSource,
                     selectedNewsletter = feedOptionUiState.feed?.isNewsletter ?: false,
                     newsletterOnClick = feedOptionViewModel::changeNewsletterSource,
+                    errorMessage = if (feedOptionUiState.sourceSaveFailed) stringResource(R.string.source_save_failed) else null,
                     isMoveToGroup = true,
                     showGroup = feedOptionViewModel.rssService.get().moveSubscription,
                     showUnsubscribe = feedOptionViewModel.rssService.get().deleteSubscription,
@@ -108,12 +114,6 @@ fun FeedOptionDrawer(
                     selectedGroupId = feedOptionUiState.feed?.groupId ?: "",
                     allowNotificationPresetOnClick = {
                         feedOptionViewModel.changeAllowNotificationPreset()
-                    },
-                    parseFullContentPresetOnClick = {
-                        feedOptionViewModel.changeParseFullContentPreset()
-                    },
-                    openInBrowserPresetOnClick = {
-                        feedOptionViewModel.changeOpenInBrowserPreset()
                     },
                     clearArticlesOnClick = {
                         feedOptionViewModel.showClearDialog()

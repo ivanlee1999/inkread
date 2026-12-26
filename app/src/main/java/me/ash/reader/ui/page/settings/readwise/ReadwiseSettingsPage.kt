@@ -1,5 +1,7 @@
 package me.ash.reader.ui.page.settings.readwise
 
+import androidx.compose.ui.res.stringResource
+import me.ash.reader.R
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -81,7 +83,7 @@ internal fun ReadwiseSettingsContent(
         .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).testTag("readwise_settings"),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         AnnotationAction("Back", Modifier.testTag("readwise_settings_back"), onClick = onBack)
-        Text("Annotations & Readwise", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.source_highlights_settings), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text("Highlights and notes are stored on your device first and work offline without a Readwise account. Removing an RSS or Saved article does not delete its annotations.")
         Text("Available in Saved articles and the e-ink RSS reader. Annotation selection is not available in the legacy RSS scrolling reader.")
         Text("Automatically highlight selected text: ${if (autoHighlight) "On" else "Off"}",
@@ -89,7 +91,7 @@ internal fun ReadwiseSettingsContent(
                 .toggleable(value = autoHighlight, enabled = !busy, role = Role.Checkbox,
                     interactionSource = remember { MutableInteractionSource() }, indication = null, onValueChange = onAutoHighlight)
                 .padding(vertical = 12.dp).testTag("annotation_auto_highlight"))
-        Text("Off by default. When enabled, a completed text selection saves one local highlight. Adjusting its handles does not create more highlights. Use Undo highlight in the selection menu or Annotations list. Automatic saves wait briefly before optional export; Undo deletes locally and cannot recall a Readwise copy already sent.")
+        Text("Off by default. When enabled, a completed text selection saves one local highlight. Adjusting its handles does not create more highlights. Use Undo highlight in the selection menu. Automatic saves wait briefly before export. Undo removes the local highlight and cannot recall an exported copy.")
         HorizontalDivider()
         AnnotationStatus(when {
             busy -> "Updating Readwise connection…"
@@ -134,7 +136,7 @@ internal fun ReadwiseSettingsContent(
         queue.error?.let { AnnotationStatus(it) }
         AnnotationStatus("Queued: ${queue.queued} · Sending: ${queue.sending} · Exported: ${queue.exported}")
         Text("Local only: ${queue.localOnly} · Paused: ${queue.paused} · Failed: ${queue.failed} · Needs review: ${queue.reviewRequired}")
-        Text("Offline and rate-limited exports retry automatically. Open an article's Annotations list for per-highlight status and safe retries. An uncertain server response is held for review, not blindly resent.")
+        Text("Offline and rate-limited exports retry automatically. Open Saved and choose Highlights and notes to review or retry an export. An uncertain server response is held for review, not blindly resent.")
         Text("Deleting locally leaves any Readwise copy intact. Delete that copy in Readwise if needed.", Modifier.padding(bottom = 24.dp))
     }
 }

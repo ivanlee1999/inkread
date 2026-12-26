@@ -167,7 +167,7 @@ class EInkReaderAnnotationUiTest {
                         onCreateAnnotation = if (annotationsAvailable) {
                             { json, addNote -> created.set(json); note.set(addNote); editing.value = addNote }
                         } else null,
-                        onAnnotationLocationsChanged = { locations.set(it) }, onAnnotationsClick = {},
+                        onAnnotationLocationsChanged = { locations.set(it) },
                         onAnnotationClick = { tappedAnnotation.set(it) },
                         annotationResizeRequest = resizeRequest.value,
                         onAnnotationResizeResult = { id, attached -> resizeRestored.set(id to attached) },

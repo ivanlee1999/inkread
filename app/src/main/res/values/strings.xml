@@ -422,7 +422,7 @@
     <string name="reading_columns_two_description">Two columns on phones and tablets when text fits comfortably.</string>
     <string name="reader_content_source">Article source</string>
     <string name="reader_content_feed_current">Showing feed/server content</string>
-    <string name="reader_content_extracted_current">Showing extracted original page</string>
+    <string name="reader_content_extracted_current">Showing full article</string>
     <string name="reader_content_feed_kept">Kept the feed/server content because extraction failed or was not better.</string>
     <string name="reader_content_use_feed">Use feed/server content</string>
     <string name="reader_content_try_full">Use full article (keep feed if better)</string>
@@ -437,15 +437,15 @@
     <string name="reader_newsletter_use_body">Use newsletter body</string>
     <string name="reader_newsletter_images_notice">Newsletter images are blocked. Loading them contacts the sender or image hosts and may enable tracking.</string>
     <string name="reader_newsletter_load_images">Load newsletter images</string>
-    <string name="reader_display_mode_local">Local full text</string>
+    <string name="reader_display_mode_local">Full article</string>
     <string name="reader_display_mode_server">Server content</string>
     <string name="reader_display_mode_original">Original RSS</string>
     <string name="reader_display_mode_remembered">Remembered for this subscription: %1$s</string>
     <string name="reader_use_local_full_text">Use local full text (keep current if better)</string>
     <string name="reader_use_server_content">Use server content</string>
     <string name="reader_use_original_feed">Use original RSS content</string>
-    <string name="reader_original_feed_current">Showing original RSS content</string>
-    <string name="reader_server_content_current">Showing synced server content (may be partial)</string>
+    <string name="reader_original_feed_current">Showing original RSS</string>
+    <string name="reader_server_content_current">Showing server content</string>
     <string name="reader_original_feed_explanation">Original reads this subscription’s RSS directly on this device. Server content may be partial; refresh does not trigger server extraction.</string>
     <string name="extraction_report_title">Report extraction problem</string>
     <string name="extraction_report_description">Save this article with diagnostic details you can send to a developer or an AI tool. Review the report before copying or sharing.</string>
@@ -474,7 +474,6 @@
     <string name="saved_stories">Saved</string>
     <string name="reader_save_story">Save</string>
     <string name="reader_choose_text">Select text</string>
-    <string name="reader_show_annotations">Annotations</string>
     <string name="reader_choose_source">Article source</string>
     <string name="show_all_feeds">Show all feeds</string>
     <string name="feeds_empty_account">No subscriptions yet</string>
@@ -482,4 +481,15 @@
         <item quantity="one">%1$d new article</item>
         <item quantity="other">%1$d new articles</item>
     </plurals>
+    <string name="source_newsletter">Newsletter feed</string>
+    <string name="source_subscription">Subscription</string>
+    <string name="source_server_hint">Read the copy from your sync server.</string>
+    <string name="source_original_hint">Get the RSS entry directly from the feed.</string>
+    <string name="source_local_hint">Read the article as it arrived in the feed.</string>
+    <string name="source_full_hint">Load the web page if the feed is incomplete.</string>
+    <string name="source_browser_hint">Open links outside InkRead.</string>
+    <string name="source_save_failed">Could not save the source. Try again.</string>
+    <string name="source_remember">Use for this subscription</string>
+    <string name="source_advanced">More options</string>
+    <string name="source_highlights_settings">Highlights &amp; Readwise</string>
 </resources>

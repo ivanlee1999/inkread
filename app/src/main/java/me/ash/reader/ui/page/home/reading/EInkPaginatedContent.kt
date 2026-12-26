@@ -139,7 +139,6 @@ fun EInkPaginatedContent(
     annotationsJson: String = "[]",
     onCreateAnnotation: ((anchorJson: String, addNote: Boolean) -> Unit)? = null,
     onAnnotationLocationsChanged: ((statusJson: String) -> Unit)? = null,
-    onAnnotationsClick: (() -> Unit)? = null,
     annotationJumpRequest: Pair<String, Long>? = null,
     onAnnotationJumpResult: ((id: String, attached: Boolean) -> Unit)? = null,
     onAnnotationClick: ((id: String) -> Unit)? = null,
@@ -1079,9 +1078,6 @@ fun EInkPaginatedContent(
                                 currentOnDocumentInteractionStarted?.invoke(); onSelectionModeChange(true)
                             } }
                         } else null,
-                        onAnnotationsClick = onAnnotationsClick?.let { action -> { if (canReplaceDocument()) {
-                            currentOnDocumentInteractionStarted?.invoke(); bottomBarVisible = false; action()
-                        } } },
                         annotationStatus = settledBarAnnotations.first,
                         onUndoAutoHighlight = if (settledBarAnnotations.second) ::undoAutomaticHighlight else null,
                     )

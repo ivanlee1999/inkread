@@ -129,6 +129,20 @@ class NewsletterMigrationRoomTest {
                 isNotification = true, isBrowser = true)
             val other = selected.copy(id = "72-feed", groupId = "72-group", accountId = 72)
             database.feedDao().insert(selected, other)
+            val story = me.ash.reader.domain.model.article.Article(
+                id = "71-story", accountId = 71, feedId = selected.id, title = "Retained",
+                rawDescription = "Original server text", shortDescription = "Retained",
+                link = "https://example.test/retained", date = java.util.Date(1),
+                isUnread = false, isStarred = true,
+            )
+            database.articleDao().insert(story)
+            database.feedDao().addSubscription(selected.copy(displayMode = "original", isBrowser = false))
+            val retained = database.articleDao().queryByAccountAndId(71, story.id)!!
+            assertEquals(story.rawDescription, retained.rawDescription)
+            assertFalse(retained.isUnread)
+            assertTrue(retained.isStarred)
+            assertEquals("original", database.feedDao().queryById(selected.id)!!.displayMode)
+            assertEquals(1, database.feedDao().updateReaderPreferencesIfOrdinary(71, selected.id, false, true))
             assertEquals(1, database.feedDao().updateDisplayModeIfOrdinary(71, selected.id, "original", false))
             assertEquals(0, database.feedDao().updateDisplayModeIfOrdinary(72, selected.id, "local", true))
             database.feedDao().insertOrUpdate(listOf(selected.copy(name = "Renamed by sync")))

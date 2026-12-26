@@ -9,6 +9,15 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import me.ash.reader.ui.page.home.flow.EInkPaginationBar
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.runtime.mutableStateOf
+import me.ash.reader.domain.model.feed.SubscriptionChoice
+import me.ash.reader.ui.page.home.feeds.ReadingSourceChoices
+import me.ash.reader.ui.page.home.reading.ArticleSourcePicker
 import androidx.test.core.app.ApplicationProvider
 import java.util.Date
 import me.ash.reader.R
@@ -23,6 +32,47 @@ import org.junit.Test
 class QuietFeedsUiTest {
     @get:Rule val compose = createComposeRule()
     private val context: Context = ApplicationProvider.getApplicationContext()
+
+    @Test fun sourceAndSelectionRemainAvailableWithoutAnAnnotationsMenuItem() {
+        var chosen = false
+        var selection = false
+        compose.setContent {
+            EInkPaginationBar(1, 1, {}, {}, onContentSource = { chosen = true }, onSelectText = { selection = true })
+        }
+        compose.onNodeWithTag("reader_more").performClick()
+        compose.onNodeWithTag("reader_annotations_open").assertDoesNotExist()
+        compose.onNodeWithTag("reader_content_source").assertIsDisplayed().performClick()
+        assertTrue(chosen)
+        compose.onNodeWithTag("reader_more").performClick()
+        compose.onNodeWithTag("reader_select_text").assertIsDisplayed().performClick()
+        assertTrue(selection)
+    }
+
+    @Test fun readerOffersSyncedOriginalOrFullWithExplicitScope() {
+        val remember = mutableStateOf(true)
+        val selected = mutableStateOf(SubscriptionChoice.SERVER)
+        compose.setContent {
+            ArticleSourcePicker(selected.value, true, remember.value, { remember.value = it }) { selected.value = it }
+        }
+        compose.onNodeWithTag("source_browser").assertDoesNotExist()
+        compose.onNodeWithTag("source_remember").assertIsOn().performClick().assertIsOff()
+        compose.onNodeWithTag("source_server").assertIsSelected()
+        compose.onNodeWithTag("source_original").assertIsDisplayed().performClick().assertIsSelected()
+        compose.onNodeWithTag("source_full").assertIsDisplayed().performClick().assertIsSelected()
+        compose.onNodeWithTag("source_original").assertIsNotSelected()
+    }
+
+    @Test fun localSubscriptionOffersBrowserAndNoServer() {
+        val selected = mutableStateOf(SubscriptionChoice.ORIGINAL)
+        compose.setContent {
+            ReadingSourceChoices(selected.value, supportsServer = false, includeBrowser = true) { selected.value = it }
+        }
+        compose.onNodeWithTag("source_server").assertDoesNotExist()
+        compose.onNodeWithTag("source_original").assertIsSelected()
+        compose.onNodeWithTag("source_browser").assertIsDisplayed().performClick().assertIsSelected()
+        compose.onNodeWithTag("source_full").assertIsDisplayed().performClick().assertIsSelected()
+        compose.onNodeWithTag("source_browser").assertIsNotSelected()
+    }
 
     @Test fun standaloneStoryHasNoDeadPageOrArticleArrows() {
         compose.setContent {

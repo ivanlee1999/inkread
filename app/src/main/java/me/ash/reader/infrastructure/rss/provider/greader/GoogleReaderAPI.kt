@@ -483,7 +483,8 @@ private constructor(
         }
 
         val ItemId.isLongId: Boolean
-            get() = startsWith(PREFIX) && removePrefix(PREFIX).length == 16
+            get() = startsWith(PREFIX) && length == PREFIX.length + 16 &&
+                takeLast(16).all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
 
         val ItemId.isShortId: Boolean
             get() = this.toLongOrNull() != null

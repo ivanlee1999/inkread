@@ -60,6 +60,7 @@ abstract class AbstractRssRepository(
         isFullContent: Boolean,
         isBrowser: Boolean,
         isNewsletter: Boolean = false,
+        displayMode: me.ash.reader.domain.model.feed.SubscriptionDisplayMode? = null,
     ) {
         val accountId = accountService.getCurrentAccountId()
         val feed =
@@ -74,6 +75,7 @@ abstract class AbstractRssRepository(
                 isNotification = isNotification,
                 isFullContent = isFullContent && !isNewsletter,
                 isNewsletter = isNewsletter,
+                displayMode = displayMode?.value?.takeUnless { isNewsletter || isBrowser },
             )
         val articles =
             searchedFeed.entries.map { rssHelper.buildArticleFromSyndEntry(feed, accountId, it) }
@@ -308,6 +310,11 @@ abstract class AbstractRssRepository(
             mode == me.ash.reader.domain.model.feed.SubscriptionDisplayMode.LOCAL) == 1) {
             "The subscription settings changed"
         }
+    }
+
+    suspend fun rememberBrowserPreference(feed: Feed) {
+        check(accountService.getCurrentAccountId() == feed.accountId)
+        check(feedDao.updateReaderPreferencesIfOrdinary(feed.accountId, feed.id, false, true) == 1)
     }
 
     suspend fun findGroupById(id: String): Group? = groupDao.queryById(id)

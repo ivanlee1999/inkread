@@ -99,6 +99,7 @@ constructor(
         isFullContent: Boolean,
         isBrowser: Boolean,
         isNewsletter: Boolean,
+        displayMode: me.ash.reader.domain.model.feed.SubscriptionDisplayMode?,
     ) {
         throw FeverAPIException("Unsupported")
     }

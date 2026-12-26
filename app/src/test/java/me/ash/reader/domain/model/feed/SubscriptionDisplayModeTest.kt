@@ -6,6 +6,15 @@ import org.junit.Test
 class SubscriptionDisplayModeTest {
     private val feed = Feed("1:feed", "Feed", url = "https://example.com/rss", groupId = "1:group", accountId = 1)
 
+    @Test fun subscriptionChoicesCoverLocalSyncedAndOldBrowserOrFullPreferences() {
+        assertEquals(SubscriptionChoice.ORIGINAL, SubscriptionChoice.current(false, null))
+        assertEquals(SubscriptionChoice.SERVER, SubscriptionChoice.current(true, null))
+        assertEquals(SubscriptionChoice.FULL, SubscriptionChoice.current(true, null, fullContent = true))
+        assertEquals(SubscriptionChoice.BROWSER, SubscriptionChoice.current(true, null, browser = true))
+        assertEquals(SubscriptionChoice.ORIGINAL, SubscriptionChoice.current(true, SubscriptionDisplayMode.ORIGINAL, true))
+        assertEquals(SubscriptionChoice.SERVER, SubscriptionChoice.current(true, SubscriptionDisplayMode.SERVER, true))
+    }
+
     @Test fun legacyAndUnknownModesPreserveOldFullContentPresets() {
         assertNull(feed.selectedDisplayMode)
         assertFalse(feed.usesLocalFullContent)

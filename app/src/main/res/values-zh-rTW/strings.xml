@@ -376,11 +376,29 @@
     <string name="saved_stories">已儲存</string>
     <string name="reader_save_story">儲存</string>
     <string name="reader_choose_text">選取文字</string>
-    <string name="reader_show_annotations">註解</string>
     <string name="reader_choose_source">文章來源</string>
     <string name="show_all_feeds">顯示全部訂閱來源</string>
     <string name="feeds_empty_account">尚無訂閱</string>
     <plurals name="feed_alert_count">
         <item quantity="other">%1$d 篇新文章</item>
     </plurals>
+    <string name="reader_display_mode_server">伺服器內容</string>
+    <string name="reader_display_mode_original">原始 RSS</string>
+    <string name="reader_display_mode_local">文章全文</string>
+    <string name="source_newsletter">電子報</string>
+    <string name="source_subscription">訂閱設定</string>
+    <string name="source_server_hint">閱讀同步伺服器提供的內容。</string>
+    <string name="source_original_hint">直接從訂閱源取得 RSS 原文。</string>
+    <string name="source_local_hint">閱讀訂閱源提供的內容。</string>
+    <string name="source_full_hint">需要時擷取網頁全文，保留更完整的訂閱內容。</string>
+    <string name="source_browser_hint">在外部瀏覽器中開啟連結。</string>
+    <string name="source_save_failed">無法儲存來源，請再試一次。</string>
+    <string name="source_remember">套用至此訂閱</string>
+    <string name="source_advanced">更多選項</string>
+    <string name="source_highlights_settings">螢光標示與 Readwise</string>
+    <string name="reader_content_source">文章來源</string>
+    <string name="reader_content_refresh">重新取得全文</string>
+    <string name="reader_content_extracted_current">正在顯示全文</string>
+    <string name="reader_server_content_current">正在顯示伺服器內容</string>
+    <string name="reader_original_feed_current">正在顯示原始 RSS</string>
 </resources>

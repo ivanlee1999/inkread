@@ -178,12 +178,17 @@ object GoogleReaderDTO {
         val categories: List<String>? = null,
         val origin: OriginItem? = null,
         val author: String? = null,
-        val canonical: List<CanonicalItem>? = null,
-        val alternate: List<CanonicalItem>? = null,
+        val canonical: List<CanonicalItem?>? = null,
+        val alternate: List<CanonicalItem?>? = null,
         // Some servers return a full body in content.content and only a teaser in summary.
         // An unknown content shape must not prevent the rest of the batch from syncing.
         val content: JsonElement? = null,
     ) {
+        fun articleUrl(): String =
+            canonical?.firstNotNullOfOrNull { it?.href?.takeIf(String::isNotBlank) }
+                ?: alternate?.firstNotNullOfOrNull { it?.href?.takeIf(String::isNotBlank) }
+                ?: origin?.htmlUrl.orEmpty()
+
         fun feedBody(): String? {
             val summaryHtml = summary?.content
             val body = content?.let { if (it.isJsonObject) it.asJsonObject.get("content") else it }

@@ -26,7 +26,7 @@ interface FeedDao {
     suspend fun updateIconIfOrdinary(accountId: Int, id: String, expectedUrl: String, icon: String): Int
 
     @Query("UPDATE feed SET isFullContent = :isFullContent, isBrowser = :isBrowser, displayMode = NULL WHERE accountId = :accountId AND id = :id AND isNewsletter = 0")
-    suspend fun updateReaderPreferencesIfOrdinary(accountId: Int, id: String, isFullContent: Boolean, isBrowser: Boolean)
+    suspend fun updateReaderPreferencesIfOrdinary(accountId: Int, id: String, isFullContent: Boolean, isBrowser: Boolean): Int
 
     @Query("UPDATE feed SET displayMode = :mode, isFullContent = :local, isBrowser = 0 WHERE accountId = :accountId AND id = :id AND isNewsletter = 0")
     suspend fun updateDisplayModeIfOrdinary(accountId: Int, id: String, mode: String, local: Boolean): Int
@@ -194,6 +194,28 @@ interface FeedDao {
     suspend fun queryByLink(accountId: Int, url: String): List<Feed>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insert(vararg feed: Feed)
+
+    // A sync can discover the same server ID while quick-add is still in flight.
+    // REPLACE would cascade-delete articles. Only apply the requested settings.
+    @Transaction
+    suspend fun addSubscription(feed: Feed) {
+        val existing = queryById(feed.id)
+        if (existing == null) {
+            insertAll(listOf(feed))
+            return
+        }
+        check(existing.accountId == feed.accountId)
+        if (feed.isNewsletter) {
+            updateNewsletter(feed.accountId, feed.id, true)
+        } else if (!existing.isNewsletter) {
+            val mode = feed.selectedDisplayMode
+            if (mode != null) updateDisplayModeIfOrdinary(feed.accountId, feed.id, mode.value, feed.usesLocalFullContent)
+            else if (feed.isBrowser || feed.isFullContent) {
+                updateReaderPreferencesIfOrdinary(feed.accountId, feed.id, feed.isFullContent, feed.isBrowser)
+            }
+        }
+        if (feed.isNotification) updateNotification(feed.accountId, feed.id, true)
+    }
 
     @Insert suspend fun insertList(feeds: List<Feed>): List<Long>
 

@@ -355,7 +355,8 @@ class SavedLibraryNativeVisualTest(private val fontScale: Float) {
                         if (id == null) SavedLibraryPage(onBack = { outerBacks++ }, onOpen = { readerId = it },
                             onCapture = { capture.enqueue(it, mode = LinkCaptureMode.SAVE) }, viewModel = model)
                         else {
-                            val item = repository.rows.value.first { it.id == id }
+                            val rows by repository.rows.collectAsState()
+                            val item = rows.first { it.id == id }
                             SavedLibraryReadingContent(
                                 state = SavedLibraryReadingState(id, item,
                                     SavedReadingDocument(item, READER_HTML, "fixture-text-v1", null), loading = false),

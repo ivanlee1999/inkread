@@ -14,10 +14,14 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Article
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.OpenInBrowser
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import me.ash.reader.domain.model.feed.SubscriptionChoice
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -41,8 +45,9 @@ fun FeedOptionView(
     link: String = "",
     groups: List<Group> = emptyList(),
     selectedAllowNotificationPreset: Boolean = false,
-    selectedParseFullContentPreset: Boolean = false,
-    selectedOpenInBrowserPreset: Boolean = false,
+    selectedSource: SubscriptionChoice = SubscriptionChoice.ORIGINAL,
+    supportsServer: Boolean = false,
+    onSourceChange: (SubscriptionChoice) -> Unit = {},
     selectedNewsletter: Boolean = false,
     newsletterOnClick: () -> Unit = {},
     errorMessage: String? = null,
@@ -52,8 +57,6 @@ fun FeedOptionView(
     notSubscribeMode: Boolean = false,
     selectedGroupId: String = "",
     allowNotificationPresetOnClick: () -> Unit = {},
-    parseFullContentPresetOnClick: () -> Unit = {},
-    openInBrowserPresetOnClick: () -> Unit = {},
     clearArticlesOnClick: () -> Unit = {},
     unsubscribeOnClick: () -> Unit = {},
     onGroupClick: (groupId: String) -> Unit = {},
@@ -67,7 +70,7 @@ fun FeedOptionView(
             onClick = onFeedUrlClick, onLongClick = onFeedUrlLongClick)
         errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Spacer(modifier = Modifier.height(12.dp))
-        RYSelectionChip(content = "Newsletter feed", selected = selectedNewsletter, onClick = newsletterOnClick)
+        RYSelectionChip(content = stringResource(R.string.source_newsletter), selected = selectedNewsletter, onClick = newsletterOnClick)
         if (selectedNewsletter) {
             Spacer(modifier = Modifier.height(8.dp))
             Text("Reads the delivered feed body. Linked pages are opened only when you choose them. Removing this feed does not stop email delivery. Private newsletter URLs are excluded from OPML exports.",
@@ -75,18 +78,17 @@ fun FeedOptionView(
             if (!notSubscribeMode) Text("For a synced account, this feed URL is also sent to your existing sync server.",
                 style = MaterialTheme.typography.bodySmall)
         }
-        Spacer(modifier = Modifier.height(26.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
         Preset(
             selectedAllowNotificationPreset = selectedAllowNotificationPreset,
-            selectedParseFullContentPreset = selectedParseFullContentPreset,
-            selectedOpenInBrowserPreset = selectedOpenInBrowserPreset,
+            selectedSource = selectedSource,
+            supportsServer = supportsServer,
+            onSourceChange = onSourceChange,
             selectedNewsletter = selectedNewsletter,
             showUnsubscribe = showUnsubscribe,
             notSubscribeMode = notSubscribeMode,
             allowNotificationPresetOnClick = allowNotificationPresetOnClick,
-            parseFullContentPresetOnClick = parseFullContentPresetOnClick,
-            openInBrowserPresetOnClick = openInBrowserPresetOnClick,
             clearArticlesOnClick = clearArticlesOnClick,
             unsubscribeOnClick = unsubscribeOnClick,
         )
@@ -128,63 +130,28 @@ private fun EditableUrl(text: String, onClick: () -> Unit, onLongClick: () -> Un
 @Composable
 private fun Preset(
     selectedAllowNotificationPreset: Boolean = false,
-    selectedParseFullContentPreset: Boolean = false,
-    selectedOpenInBrowserPreset: Boolean = false,
+    selectedSource: SubscriptionChoice = SubscriptionChoice.ORIGINAL,
+    supportsServer: Boolean = false,
+    onSourceChange: (SubscriptionChoice) -> Unit = {},
     selectedNewsletter: Boolean = false,
     showUnsubscribe: Boolean = true,
     notSubscribeMode: Boolean = false,
     allowNotificationPresetOnClick: () -> Unit = {},
-    parseFullContentPresetOnClick: () -> Unit = {},
-    openInBrowserPresetOnClick: () -> Unit = {},
     clearArticlesOnClick: () -> Unit = {},
     unsubscribeOnClick: () -> Unit = {},
 ) {
-    Subtitle(text = stringResource(R.string.reading_page))
-    Spacer(modifier = Modifier.height(10.dp))
-    if (selectedNewsletter) Text("Source: newsletter feed body", style = MaterialTheme.typography.bodyMedium)
-    else LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.Start)) {
-        item {
-            RYSelectionChip(
-                modifier = Modifier,
-                content = stringResource(R.string.parse_full_content),
-                selected = selectedParseFullContentPreset,
-                selectedIcon = {
-                    Icon(
-                        modifier = Modifier.padding(start = 8.dp).size(20.dp),
-                        imageVector = Icons.AutoMirrored.Outlined.Article,
-                        contentDescription = stringResource(R.string.parse_full_content),
-                        tint = MaterialTheme.colorScheme.onSurface alwaysLight true,
-                    )
-                },
-            ) {
-                parseFullContentPresetOnClick()
-            }
-        }
-        item {
-            RYSelectionChip(
-                modifier = Modifier,
-                content = stringResource(R.string.open_in_browser),
-                selected = selectedOpenInBrowserPreset,
-                selectedIcon = {
-                    Icon(
-                        modifier = Modifier.padding(start = 8.dp).size(20.dp),
-                        imageVector = Icons.Outlined.OpenInBrowser,
-                        contentDescription = stringResource(R.string.open_in_browser),
-                        tint = MaterialTheme.colorScheme.onSurface alwaysLight true,
-                    )
-                },
-            ) {
-                openInBrowserPresetOnClick()
-            }
-        }
+    if (!selectedNewsletter) {
+        Subtitle(text = stringResource(R.string.reader_content_source))
+        Spacer(modifier = Modifier.height(4.dp))
+        ReadingSourceChoices(selectedSource, supportsServer, includeBrowser = true, onChoose = onSourceChange)
+        Spacer(modifier = Modifier.height(18.dp))
     }
-    Spacer(modifier = Modifier.height(26.dp))
 
     val notificationClick = rememberNotificationChange(
         enabling = !selectedAllowNotificationPreset,
         onChange = allowNotificationPresetOnClick,
     )
-    Subtitle(text = stringResource(R.string.preset))
+    Subtitle(text = stringResource(R.string.source_subscription))
     Spacer(modifier = Modifier.height(10.dp))
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.Start),
@@ -311,6 +278,48 @@ internal fun rememberNotificationChange(enabling: Boolean, onChange: () -> Unit)
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
                 launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
             else -> context.showToast(blocked)
+        }
+    }
+}
+
+/** The subscription sheet and both readers use the same options and ordering. */
+@Composable
+internal fun ReadingSourceChoices(
+    selected: SubscriptionChoice?,
+    supportsServer: Boolean,
+    includeBrowser: Boolean,
+    onChoose: (SubscriptionChoice) -> Unit,
+) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    Column(Modifier.fillMaxWidth().selectableGroup()) {
+        for (choice in SubscriptionChoice.entries) {
+            if (choice == SubscriptionChoice.SERVER && !supportsServer) continue
+            if (choice == SubscriptionChoice.BROWSER && !includeBrowser) continue
+            val (label, hint) = when (choice) {
+                SubscriptionChoice.SERVER -> R.string.reader_display_mode_server to R.string.source_server_hint
+                SubscriptionChoice.ORIGINAL -> R.string.reader_display_mode_original to
+                    if (supportsServer) R.string.source_original_hint else R.string.source_local_hint
+                SubscriptionChoice.FULL -> R.string.reader_display_mode_local to R.string.source_full_hint
+                SubscriptionChoice.BROWSER -> R.string.open_in_browser to R.string.source_browser_hint
+            }
+            val chosen = selected == choice
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                    .testTag("source_" + choice.name.lowercase())
+                    .selectable(chosen, role = Role.RadioButton, onClick = { onChoose(choice) })
+                    .padding(vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(Modifier.size(20.dp).border(2.dp, ink, CircleShape), contentAlignment = Alignment.Center) {
+                    if (chosen) Box(Modifier.size(10.dp).background(ink, CircleShape))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(label), color = ink, style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = if (chosen) FontWeight.Bold else FontWeight.Medium)
+                    Text(stringResource(hint), color = ink, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
         }
     }
 }

@@ -178,7 +178,6 @@ internal fun SavedLibraryReadingContent(
                     annotationsJson = annotations?.annotationsJson ?: "[]",
                     onCreateAnnotation = annotations?.onCreateAnnotation?.takeIf { annotations?.available == true },
                     onAnnotationLocationsChanged = annotations?.onAnnotationLocationsChanged,
-                    onAnnotationsClick = annotations?.onAnnotationsClick?.takeIf { sourceReadyForAnnotations(state) },
                     onAnnotationClick = annotations?.onAnnotationClick,
                     annotationResizeRequest = annotations?.resizeRequest,
                     onAnnotationResizeResult = annotations?.onResizeResult ?: { _, _ -> },
@@ -247,6 +246,3 @@ private fun SavedReaderAction(label: String, tag: String, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) { Text(label, color = Color.Black) }
 }
-
-private fun sourceReadyForAnnotations(state: SavedLibraryReadingState): Boolean =
-    !state.loading && state.error == null && state.document != null

@@ -1,5 +1,7 @@
 package me.ash.reader.ui.page.home.feeds.subscribe
 
+import me.ash.reader.domain.model.feed.SubscriptionChoice
+import me.ash.reader.domain.service.LocalRssService
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -92,7 +94,7 @@ fun SubscribeDialog(
             title = {
                 Text(
                     modifier = Modifier.roundClick {
-                        if (subscribeState is SubscribeState.Configure) {
+                        if (subscribeState is SubscribeState.Configure && subscribeState.pending == null) {
                             subscribeViewModel.showRenameDialog()
                         }
                     },
@@ -142,24 +144,21 @@ fun SubscribeDialog(
                         }
 
                         is SubscribeState.Configure -> {
-                            FeedOptionView(
+                            val supportsServer = subscribeViewModel.rssService.get() !is LocalRssService
+                            if (state.pending != null) Text(stringResource(R.string.loading))
+                            else FeedOptionView(
                                 link = state.feedLink,
                                 groups = state.groups,
                                 selectedAllowNotificationPreset = state.notification,
-                                selectedParseFullContentPreset = state.fullContent,
-                                selectedOpenInBrowserPreset = state.browser,
+                                supportsServer = supportsServer,
+                                selectedSource = state.source ?: SubscriptionChoice.current(supportsServer, null),
+                                onSourceChange = subscribeViewModel::chooseReadingSource,
                                 selectedNewsletter = state.newsletter,
                                 newsletterOnClick = subscribeViewModel::toggleNewsletter,
                                 errorMessage = state.errorMessage,
                                 selectedGroupId = state.selectedGroupId,
                                 allowNotificationPresetOnClick = {
                                     subscribeViewModel.toggleAllowNotificationPreset()
-                                },
-                                parseFullContentPresetOnClick = {
-                                    subscribeViewModel.toggleParseFullContentPreset()
-                                },
-                                openInBrowserPresetOnClick = {
-                                    subscribeViewModel.toggleOpenInBrowserPreset()
                                 },
                                 onGroupClick = {
                                     subscribeViewModel.selectedGroup(it)
@@ -178,6 +177,7 @@ fun SubscribeDialog(
                 when (subscribeState) {
                     is SubscribeState.Configure -> {
                         TextButton(
+                            enabled = subscribeState.pending == null,
                             onClick = {
                                 focusManager.clearFocus()
                                 subscribeViewModel.subscribe()

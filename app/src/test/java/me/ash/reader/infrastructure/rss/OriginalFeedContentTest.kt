@@ -51,6 +51,16 @@ class OriginalFeedContentTest {
         assertEquals("$photo\n<p>正文</p>", originalFeedBody(feed, target))
     }
 
+    @Test fun photoOnlyFeedBodiesSurviveAndEmptyPlaceholdersDoNotMaskDescriptions() {
+        for (attr in listOf("data-lazy-src", "data-srcset", "data-original", "data-lazy-srcset")) {
+            val body = "<img $attr='/photo'>"
+            assertEquals(body, entry(target, body).feedBody())
+        }
+        assertEquals("<picture><source srcset='/hero'></picture>",
+            entry(target, "<picture><source srcset='/hero'></picture>").feedBody())
+        assertNull(entry(target, "<img src=''>").feedBody())
+    }
+
     @Test fun automaticOriginalFetchRejectsPrivateAndTokenizedFeedUrls() {
         listOf("https://example.com/rss", "https://example.com/?feed=rss2").forEach {
             assertFalse(it, isPrivateOriginalFeedUrl(it))

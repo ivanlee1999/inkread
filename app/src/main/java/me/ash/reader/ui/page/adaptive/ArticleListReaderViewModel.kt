@@ -260,7 +260,7 @@ constructor(
         }
     }
 
-    fun refreshFeedContent() {
+    fun refreshFeedContent(scope: SourceScope = SourceScope.SUBSCRIPTION) {
         val article = currentArticle ?: return
         if (!isCurrentArticle(article)) return
         val service = rssService.get() as? GoogleReaderRssService ?: return
@@ -274,7 +274,7 @@ constructor(
             try {
                 val feed = service.findFeedById(article.feedId)
                     ?.takeIf { it.id == article.feedId && it.accountId == article.accountId }
-                if (feed != null && !feed.isNewsletter && !rememberDisplayMode(article, feed, SubscriptionDisplayMode.SERVER)) {
+                if (scope == SourceScope.SUBSCRIPTION && feed != null && !feed.isNewsletter && !rememberDisplayMode(article, feed, SubscriptionDisplayMode.SERVER)) {
                     _readerState.update { it.copy(isRefreshingFeed = false) }
                     return@launch
                 }
@@ -720,9 +720,9 @@ constructor(
                 if (newYorkerCacheUpgradeAttempts.size > 64) {
                     newYorkerCacheUpgradeAttempts.remove(newYorkerCacheUpgradeAttempts.first())
                 }
-                if (resolved.content is ReaderState.Loading || upgrade) renderFullContent(rememberPreference = false)
+                if (resolved.content is ReaderState.Loading || upgrade) renderFullContent(scope = SourceScope.AUTOMATIC)
                 else if (feed.selectedDisplayMode == SubscriptionDisplayMode.ORIGINAL && !feed.isNewsletter &&
-                    rssService.get() !is LocalRssService) renderOriginalContent(rememberPreference = false)
+                    rssService.get() !is LocalRssService) renderOriginalContent(SourceScope.AUTOMATIC)
 
             }
         }
@@ -805,7 +805,7 @@ constructor(
     }
 
     /** Select the already synced server body. Refresh remains an explicit separate API operation. */
-    fun renderServerContent() {
+    fun renderServerContent(scope: SourceScope = SourceScope.SUBSCRIPTION) {
         val article = currentArticle ?: return
         articleLoadJob?.cancel()
         fullContentJob?.cancel()
@@ -816,7 +816,7 @@ constructor(
                     ?.takeIf { it.id == article.feedId && it.accountId == article.accountId } ?: return@launch
                 ensureActive()
                 if (!isCurrentArticle(article) || feed.isNewsletter || rssService.get() is LocalRssService) return@launch
-                if (!rememberDisplayMode(article, feed, SubscriptionDisplayMode.SERVER)) return@launch
+                if (scope == SourceScope.SUBSCRIPTION && !rememberDisplayMode(article, feed, SubscriptionDisplayMode.SERVER)) return@launch
                 _readerState.update { it.copy(content = ReaderState.Description(article.rawDescription),
                     feedSourceMessage = "Showing synced server content. It may be a partial feed body; refreshing does not trigger server extraction.") }
             } catch (cancelled: CancellationException) {
@@ -829,7 +829,7 @@ constructor(
     }
 
     /** An opted-in direct RSS fetch, never a publisher-page request or account-authenticated request. */
-    fun renderOriginalContent(rememberPreference: Boolean = true) {
+    fun renderOriginalContent(scope: SourceScope = SourceScope.SUBSCRIPTION) {
         val article = currentArticle ?: return
         articleLoadJob?.cancel()
         fullContentJob?.cancel()
@@ -844,7 +844,7 @@ constructor(
                     _readerState.update { it.copy(content = ReaderState.Description(article.rawDescription), isNewsletter = true) }
                     return@launch
                 }
-                if (rememberPreference && !rememberDisplayMode(article, feed, SubscriptionDisplayMode.ORIGINAL)) return@launch
+                if (scope == SourceScope.SUBSCRIPTION && !rememberDisplayMode(article, feed, SubscriptionDisplayMode.ORIGINAL)) return@launch
                 if (rssService.get() is LocalRssService) {
                     _readerState.update { it.copy(content = ReaderState.Description(article.rawDescription, originalFeed = true)) }
                     return@launch
@@ -854,7 +854,8 @@ constructor(
                         val latest = rssService.get().findFeedById(feed.id)
                         isCurrentArticle(article) && currentArticle?.link == article.link &&
                             latest?.accountId == article.accountId && latest.url == feed.url && !latest.isNewsletter &&
-                            latest.selectedDisplayMode == SubscriptionDisplayMode.ORIGINAL
+                            (if (scope == SourceScope.ARTICLE) latest.sameReaderPolicy(feed)
+                            else latest.selectedDisplayMode == SubscriptionDisplayMode.ORIGINAL)
                     }
                 }
                 val cached = readerCacheHelper.readOriginalFeedContent(article, feed).getOrNull()
@@ -865,7 +866,7 @@ constructor(
                     }
                     return@launch
                 }
-                if (!rememberPreference && isPrivateOriginalFeedUrl(feed.url)) {
+                if (scope == SourceScope.AUTOMATIC && isPrivateOriginalFeedUrl(feed.url)) {
                     _readerState.update { it.copy(feedSourceMessage =
                         "Original feed content is not cached. Choose Original again to read this private feed URL on this device.") }
                     return@launch
@@ -889,7 +890,7 @@ constructor(
         }
     }
 
-    fun renderFullContent(forceRefresh: Boolean = false, rememberPreference: Boolean = true) {
+    fun renderFullContent(forceRefresh: Boolean = false, scope: SourceScope = SourceScope.SUBSCRIPTION) {
         val article = currentArticle ?: return
         _readerState.update { it.copy(localCacheUpgradeKey = null) }
         clearFeedRefreshNotice()
@@ -917,7 +918,7 @@ constructor(
                 _readerState.update { it.copy(isNewsletter = true, content = ReaderState.Description(article.rawDescription)) }
                 return@launch
             }
-            if (rememberPreference && !rememberDisplayMode(article, latestFeed, SubscriptionDisplayMode.LOCAL)) return@launch
+            if (scope == SourceScope.SUBSCRIPTION && !rememberDisplayMode(article, latestFeed, SubscriptionDisplayMode.LOCAL)) return@launch
             val loadingJob = launch {
                 delay(100L)
                 // Keep an already readable source on screen during explicit retries. This avoids
@@ -939,36 +940,61 @@ constructor(
                                 _readingUiState.update { state -> state.copy(articleWithFeed = state.articleWithFeed?.copy(feed = activeFeed)) }
                                 _readerState.update { it.copy(isNewsletter = true) }
                             }
-                            activeFeed != null && !activeFeed.isNewsletter &&
-                                (activeFeed.selectedDisplayMode == null || activeFeed.selectedDisplayMode == SubscriptionDisplayMode.LOCAL)
+                            activeFeed != null && !activeFeed.isNewsletter && activeFeed.url == latestFeed.url &&
+                                currentArticle?.link == article.link && when (scope) {
+                                    SourceScope.ARTICLE -> activeFeed.sameReaderPolicy(latestFeed)
+                                    SourceScope.AUTOMATIC -> activeFeed.usesLocalFullContent
+                                    SourceScope.SUBSCRIPTION -> activeFeed.selectedDisplayMode == SubscriptionDisplayMode.LOCAL
+                                }
                         }
                     }
                 }
                 val result = if (forceRefresh) readerCacheHelper.refreshFullContent(article, canFetch)
                     else readerCacheHelper.readOrFetchFullContent(article, canFetch)
                 result.exceptionOrNull()?.let { diagnostic.failed(it) }
+                // Compare against the feed copy the reader actually has open. A successful
+                // fetch can still be a teaser, even when it beats the server summary.
+                val displayedFeed = (_readerState.value.content as? ReaderState.Description)
+                    ?.takeIf { (it.originalFeed || it.previousVersion) && it.content.isNotBlank() }
                 val selected = withContext(ioDispatcher) {
-                    result.fold(
-                        onSuccess = { selectReaderContent(article.rawDescription, it, diagnostic = diagnostic) },
-                        onFailure = { selectReaderContent(article.rawDescription, null, it, diagnostic) },
-                    )
+                    selectReaderContent(displayedFeed?.content ?: article.rawDescription,
+                        result.getOrNull(), result.exceptionOrNull(), diagnostic)
                 }
                 val hasPrevious = readerCacheHelper.readPreviousContent(article.id, article.accountId, false).isSuccess
                 ensureActive()
                 if (currentArticle?.id == article.id && currentArticle?.accountId == article.accountId) {
                     _readerState.update {
-                        // A failed explicit refresh also keeps an already-open offline extraction.
-                        val previous = it.content as? ReaderState.FullContent
-                        it.copy(content = if (result.isFailure && previous != null) {
-                            diagnostic.retainedDisplayedContent()
-                            previous.copy(refreshFailed = true, needsBrowser = result.exceptionOrNull() is ArticleRequiresBrowserException)
-                        } else selected,
+                        // A failed trial must not replace a useful original or earlier
+                        // body with a different (possibly empty) synced description.
+                        val previous = it.content
+                        val blocked = result.exceptionOrNull() is ArticleRequiresBrowserException
+                        val content = when {
+                            result.isFailure && previous is ReaderState.FullContent -> {
+                                diagnostic.retainedDisplayedContent()
+                                previous.copy(refreshFailed = true, needsBrowser = blocked)
+                            }
+                            displayedFeed != null && previous == displayedFeed && selected !is ReaderState.FullContent -> {
+                                diagnostic.retainedDisplayedContent()
+                                displayedFeed.copy(fallback = true, needsBrowser = blocked)
+                            }
+                            else -> selected
+                        }
+                        it.copy(content = content,
                             hasPreviousFullContent = hasPrevious)
                     }
                 }
-            } } catch (error: Exception) {
+            } } catch (cancelled: CancellationException) {
+                diagnostic.failed(cancelled)
+                throw cancelled
+            } catch (error: Exception) {
                 diagnostic.failed(error)
-                throw error
+                ensureActive()
+                if (isCurrentArticle(article)) _readerState.update { state ->
+                    val fallback = if (state.content is ReaderState.Loading) {
+                        ReaderState.Description(article.rawDescription, fallback = true)
+                    } else state.content
+                    state.copy(content = fallback, feedSourceMessage = "Could not load the full article. Try again.")
+                }
             } finally {
                 diagnostic.finish()
                 loadingJob.cancel()
@@ -1063,6 +1089,14 @@ data class ReadingUiState(
     val isUnread: Boolean = false,
     val isStarred: Boolean = false,
 )
+
+/** Only SUBSCRIPTION writes preferences. Automatic opens never opt in to a private feed request. */
+enum class SourceScope { SUBSCRIPTION, ARTICLE, AUTOMATIC }
+
+private fun Feed.sameReaderPolicy(other: Feed): Boolean =
+    accountId == other.accountId && id == other.id && url == other.url &&
+        !isNewsletter && !other.isNewsletter && displayMode == other.displayMode &&
+        isBrowser == other.isBrowser && isFullContent == other.isFullContent
 
 data class ReaderState(
     val articleId: String? = null,

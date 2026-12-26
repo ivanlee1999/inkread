@@ -79,7 +79,6 @@ fun EInkPaginationBar(
     onContentSource: (() -> Unit)? = null,
     onLibraryActions: (() -> Unit)? = null,
     onSelectText: (() -> Unit)? = null,
-    onAnnotationsClick: (() -> Unit)? = null,
     annotationStatus: String? = null,
     onUndoAutoHighlight: (() -> Unit)? = null,
 ) {
@@ -126,7 +125,7 @@ fun EInkPaginationBar(
                 Icon(Icons.AutoMirrored.Rounded.ArrowForward, stringResource(R.string.next_page), tint = tone(currentPage < totalPages))
             }
         }
-        if (onContentSource != null || onBack != null || onPrevArticle != null || onNextArticle != null || canDecreaseFontSize || canIncreaseFontSize || onFormattingClick != null || onSaveArticle != null || onLibraryActions != null || onSelectText != null || onAnnotationsClick != null) {
+        if (onContentSource != null || onBack != null || onPrevArticle != null || onNextArticle != null || canDecreaseFontSize || canIncreaseFontSize || onFormattingClick != null || onSaveArticle != null || onLibraryActions != null || onSelectText != null) {
             // Keep the two ends stable when moving between stories. A standalone
             // saved article has no neighbours, so reserve neither button there.
             val hasNeighbours = onPrevArticle != null || onNextArticle != null
@@ -192,8 +191,8 @@ fun EInkPaginationBar(
                             modifier = Modifier.padding(horizontal = 4.dp))
                     }
                 }
-                if (onContentSource != null || onSelectText != null || onAnnotationsClick != null) {
-                    ReaderMoreActions(onContentSource, onSelectText, onAnnotationsClick)
+                if (onContentSource != null || onSelectText != null) {
+                    ReaderMoreActions(onContentSource, onSelectText)
                 }
                 if (hasNeighbours) IconButton(onClick = { onNextArticle?.invoke() },
                     enabled = onNextArticle != null, modifier = Modifier.size(48.dp)) {
@@ -231,7 +230,7 @@ fun EInkPaginationBar(
 
 /** A static dialog leaves the measured page and the current reading position alone. */
 @Composable
-private fun ReaderMoreActions(onSource: (() -> Unit)?, onSelect: (() -> Unit)?, onNotes: (() -> Unit)?) {
+private fun ReaderMoreActions(onSource: (() -> Unit)?, onSelect: (() -> Unit)?) {
     var open by remember { mutableStateOf(false) }
     IconButton(onClick = { open = true }, modifier = Modifier.size(48.dp).testTag("reader_more")) {
         Icon(Icons.Rounded.MoreHoriz, stringResource(R.string.more), tint = Color.Black)
@@ -254,9 +253,8 @@ private fun ReaderMoreActions(onSource: (() -> Unit)?, onSelect: (() -> Unit)?, 
                     Text(stringResource(label), color = Color.Black, fontSize = 17.sp)
                 }
             }
-            item(R.string.reader_choose_text, "reader_select_text", onSelect)
-            item(R.string.reader_show_annotations, "reader_annotations_open", onNotes)
             item(R.string.reader_choose_source, "reader_content_source", onSource)
+            item(R.string.reader_choose_text, "reader_select_text", onSelect)
             Divider(color = Color.Black)
             item(R.string.close, "reader_more_close") {}
         }

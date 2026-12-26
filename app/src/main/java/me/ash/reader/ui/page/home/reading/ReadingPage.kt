@@ -2,7 +2,16 @@ package me.ash.reader.ui.page.home.reading
 
 import android.content.ClipData
 import android.content.Intent
-import me.ash.reader.domain.model.feed.SubscriptionDisplayMode
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import me.ash.reader.domain.model.feed.SubscriptionChoice
+import me.ash.reader.ui.page.adaptive.SourceScope
+import me.ash.reader.ui.page.home.feeds.ReadingSourceChoices
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -197,12 +206,15 @@ fun ReadingPage(
     LaunchedEffect(readerState.articleId, readerState.sourceAccountId, readerState.feedSourceMessage) {
         readerState.feedSourceMessage?.let { context.showToast(it) }
     }
+    var useForSubscription by remember(readerState.articleId, readerState.sourceAccountId) { mutableStateOf(true) }
     if (showContentSource) {
+        var more by remember { mutableStateOf(false) }
+        val scope = if (useForSubscription) SourceScope.SUBSCRIPTION else SourceScope.ARTICLE
         AlertDialog(
             onDismissRequest = ::closeContentSource,
             title = { Text(stringResource(R.string.reader_content_source)) },
             text = {
-                Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
+                Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
                     Text(stringResource(when {
                         showingBrowserText -> R.string.reader_browser_text_current
                         readerState.content is ReaderState.FullContent -> R.string.reader_content_extracted_current
@@ -221,98 +233,114 @@ fun ReadingPage(
                     if (postponedContentReady) Text(stringResource(R.string.reader_content_update_ready))
                     readerState.browserTextError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     readerState.feedSourceMessage?.let { Text(it) }
-                    TextButton(enabled = !reportBusy, onClick = reportOpen@ {
-                        if (reportBusy) return@reportOpen
-                        val presented = readerState
-                        reportBusy = true
-                        reportScope.launch {
-                            try {
-                                val draft = viewModel.prepareExtractionProblemReport(presented)
-                                val live = viewModel.readerStateStateFlow.value
-                                if (draft != null && live.articleId == presented.articleId && live.sourceAccountId == presented.sourceAccountId &&
-                                    live.isNewsletter == presented.isNewsletter) {
-                                    // Reporting does not unpin the reader or change its chosen source.
-                                    closeContentSource()
-                                    reportNotes = draft.existingNotes
-                                    reportError = null
-                                    reportDraft = draft
-                                } else context.showToast(reportUnavailableText)
-                            } catch (cancelled: CancellationException) { throw cancelled }
-                            catch (_: Exception) { context.showToast(reportFailedText) }
-                            finally { reportBusy = false }
+                    if (readerState.isNewsletter) {
+                        TextButton(onClick = { chooseContentSource { viewModel.renderOriginalContent() } }) {
+                            Text(stringResource(R.string.reader_newsletter_use_body))
                         }
-                    }) { Text(stringResource(R.string.extraction_report_reading_action)) }
-                    if (!readerState.isNewsletter) Text(stringResource(R.string.reader_content_cache_preserved))
-                    readerState.preferredDisplayMode?.let { mode ->
-                        val name = stringResource(when (mode) {
-                            SubscriptionDisplayMode.LOCAL -> R.string.reader_display_mode_local
-                            SubscriptionDisplayMode.SERVER -> R.string.reader_display_mode_server
-                            SubscriptionDisplayMode.ORIGINAL -> R.string.reader_display_mode_original
-                        })
-                        Text(stringResource(R.string.reader_display_mode_remembered, name))
-                    }
-                    if (!readerState.isNewsletter && readerState.supportsServerContent) {
-                        TextButton(onClick = { chooseContentSource { viewModel.renderServerContent() } }) {
-                            Text(stringResource(R.string.reader_use_server_content))
+                        if (readerState.content.documentBody != null && !newsletterImagesAllowed) {
+                            NewsletterImageControls(onLoadImages = { chooseContentSource { newsletterImagesAllowed = true } })
+                        }
+                    } else {
+                        val selected = if (useForSubscription) {
+                            val feed = readingUiState.articleWithFeed?.feed
+                            SubscriptionChoice.current(readerState.supportsServerContent, readerState.preferredDisplayMode,
+                                fullContent = feed?.isFullContent == true, browser = feed?.isBrowser == true)
+                        } else when (val body = readerState.content) {
+                            is ReaderState.Description -> when {
+                                body.previousVersion -> null
+                                body.originalFeed || !readerState.supportsServerContent -> SubscriptionChoice.ORIGINAL
+                                else -> SubscriptionChoice.SERVER
+                            }
+                            is ReaderState.FullContent -> SubscriptionChoice.FULL.takeUnless { body.previousVersion || body.browserText }
+                            else -> null
+                        }
+                        ArticleSourcePicker(selected, readerState.supportsServerContent, useForSubscription,
+                            onRemember = { useForSubscription = it }) { choice ->
+                            chooseContentSource {
+                                when (choice) {
+                                    SubscriptionChoice.SERVER -> viewModel.renderServerContent(scope)
+                                    SubscriptionChoice.ORIGINAL -> viewModel.renderOriginalContent(scope)
+                                    SubscriptionChoice.FULL -> viewModel.renderFullContent(scope = scope)
+                                    SubscriptionChoice.BROWSER -> Unit // Only offered in subscription settings.
+                                }
+                            }
                         }
                     }
-                    TextButton(onClick = { chooseContentSource { viewModel.renderOriginalContent() } }) {
-                        Text(stringResource(if (readerState.isNewsletter) R.string.reader_newsletter_use_body else R.string.reader_use_original_feed))
-                    }
-                    if (!readerState.isNewsletter && readerState.supportsServerContent) Text(stringResource(R.string.reader_original_feed_explanation))
-                    if (readerState.canRefreshFeed) {
-                        TextButton(enabled = !readerState.isRefreshingFeed,
-                            onClick = { chooseContentSource { viewModel.refreshFeedContent() } }) {
-                            Text(stringResource(if (readerState.isRefreshingFeed) R.string.reader_feed_refreshing else R.string.reader_feed_refresh))
+                    if (!more) {
+                        TextButton(onClick = { more = true }, modifier = Modifier.testTag("source_more")) {
+                            Text(stringResource(R.string.source_advanced))
                         }
-                    }
-                    if (readerState.hasPreviousFeedContent) {
-                        TextButton(onClick = { chooseContentSource { viewModel.renderPreviousFeedContent() } }) {
-                            Text(stringResource(R.string.reader_feed_previous))
+                    } else {
+                        if (!readerState.isNewsletter) {
+                            TextButton(onClick = { chooseContentSource { viewModel.renderFullContent(forceRefresh = true, scope = scope) } }) {
+                                Text(stringResource(R.string.reader_content_refresh))
+                            }
                         }
-                    }
-                    if (!readerState.isNewsletter) {
-                        TextButton(onClick = { chooseContentSource { viewModel.renderFullContent() } }) {
-                            Text(stringResource(R.string.reader_use_local_full_text))
+                        if (readerState.canRefreshFeed) {
+                            TextButton(enabled = !readerState.isRefreshingFeed,
+                                onClick = { chooseContentSource { viewModel.refreshFeedContent(scope) } }) {
+                                Text(stringResource(if (readerState.isRefreshingFeed) R.string.reader_feed_refreshing else R.string.reader_feed_refresh))
+                            }
                         }
-                        TextButton(onClick = { chooseContentSource { viewModel.renderFullContent(forceRefresh = true) } }) {
-                            Text(stringResource(R.string.reader_content_refresh))
+                        if (readerState.hasPreviousFeedContent) {
+                            TextButton(onClick = { chooseContentSource { viewModel.renderPreviousFeedContent() } }) {
+                                Text(stringResource(R.string.reader_feed_previous))
+                            }
                         }
-                    } else if (readerState.content.documentBody != null && !newsletterImagesAllowed) {
-                        NewsletterImageControls(onLoadImages = { chooseContentSource { newsletterImagesAllowed = true } })
-                    }
-                    if (readerState.hasBrowserText) {
-                        TextButton(onClick = { chooseContentSource { viewModel.renderBrowserText() } }) {
-                            Text(stringResource(R.string.reader_browser_text_use))
+                        if (readerState.hasBrowserText) {
+                            TextButton(onClick = { chooseContentSource { viewModel.renderBrowserText() } }) {
+                                Text(stringResource(R.string.reader_browser_text_use))
+                            }
                         }
-                    }
-                    if (readerState.hasPreviousFullContent && !readerState.isNewsletter) {
-                        TextButton(onClick = { chooseContentSource { viewModel.renderPreviousFullContent() } }) {
-                            Text(stringResource(R.string.reader_browser_text_previous_full))
+                        if (readerState.hasPreviousFullContent && !readerState.isNewsletter) {
+                            TextButton(onClick = { chooseContentSource { viewModel.renderPreviousFullContent() } }) {
+                                Text(stringResource(R.string.reader_browser_text_previous_full))
+                            }
                         }
-                    }
-                    if (readerState.hasPreviousBrowserText) {
-                        TextButton(onClick = { chooseContentSource { viewModel.renderPreviousBrowserText() } }) {
-                            Text(stringResource(R.string.reader_browser_text_previous_import))
+                        if (readerState.hasPreviousBrowserText) {
+                            TextButton(onClick = { chooseContentSource { viewModel.renderPreviousBrowserText() } }) {
+                                Text(stringResource(R.string.reader_browser_text_previous_import))
+                            }
                         }
-                    }
-                    readerState.link?.takeIf(String::isNotBlank)?.let { url ->
+                        readerState.link?.takeIf(String::isNotBlank)?.let { url ->
+                            TextButton(onClick = {
+                                closeContentSource()
+                                context.openURL(url, openLink, openLinkSpecificBrowser)
+                            }) {
+                                Text(stringResource(R.string.reader_browser_text_open))
+                            }
+                        }
                         TextButton(onClick = {
-                            closeContentSource()
-                            context.openURL(url, openLink, openLinkSpecificBrowser)
+                            // Keep the live ownership guard until Apply; opening a preview is not
+                            // an explicit replacement and must not release the presentation pin.
+                            showContentSource = false
+                            showBrowserTextImport = true
                         }) {
-                            Text(stringResource(R.string.reader_browser_text_open))
+                            Text(stringResource(R.string.reader_browser_text_import))
                         }
+                        Text(stringResource(R.string.reader_browser_text_limitations))
+                        TextButton(enabled = !reportBusy, onClick = reportOpen@ {
+                            if (reportBusy) return@reportOpen
+                            val presented = readerState
+                            reportBusy = true
+                            reportScope.launch {
+                                try {
+                                    val draft = viewModel.prepareExtractionProblemReport(presented)
+                                    val live = viewModel.readerStateStateFlow.value
+                                    if (draft != null && live.articleId == presented.articleId && live.sourceAccountId == presented.sourceAccountId &&
+                                        live.isNewsletter == presented.isNewsletter) {
+                                        // Reporting does not unpin the reader or change its chosen source.
+                                        closeContentSource()
+                                        reportNotes = draft.existingNotes
+                                        reportError = null
+                                        reportDraft = draft
+                                    } else context.showToast(reportUnavailableText)
+                                } catch (cancelled: CancellationException) { throw cancelled }
+                                catch (_: Exception) { context.showToast(reportFailedText) }
+                                finally { reportBusy = false }
+                            }
+                        }) { Text(stringResource(R.string.extraction_report_reading_action)) }
                     }
-                    TextButton(onClick = {
-                        // Keep the live ownership guard until Apply; opening a preview is not
-                        // an explicit replacement and must not release the presentation pin.
-                        showContentSource = false
-                        showBrowserTextImport = true
-                    }) {
-                        Text(stringResource(R.string.reader_browser_text_import))
-                    }
-                    Text(stringResource(R.string.reader_browser_text_limitations))
                 }
             },
             confirmButton = { TextButton(onClick = ::closeContentSource) { Text(stringResource(R.string.close)) } },
@@ -494,7 +522,6 @@ fun ReadingPage(
                                 annotationsJson = annotations.annotationsJson,
                                 onCreateAnnotation = annotations.onCreateAnnotation.takeIf { annotations.available },
                                 onAnnotationLocationsChanged = annotations.onAnnotationLocationsChanged,
-                                onAnnotationsClick = annotations.onAnnotationsClick.takeIf { annotationSource != null },
                                 onAnnotationClick = annotations.onAnnotationClick,
                                 annotationResizeRequest = annotations.resizeRequest,
                                 onAnnotationResizeResult = annotations.onResizeResult,
@@ -833,5 +860,27 @@ internal fun EInkReaderVolumeReservation(enabled: Boolean, owner: Any = VolumeKe
         onDispose {
             if (enabled) VolumeKeyEventBus.unregister(VolumeKeyPriority.HIGH, owner)
         }
+    }
+}
+
+@Composable
+internal fun ArticleSourcePicker(
+    selected: SubscriptionChoice?,
+    supportsServer: Boolean,
+    rememberSource: Boolean,
+    onRemember: (Boolean) -> Unit,
+    onChoose: (SubscriptionChoice) -> Unit,
+) {
+    Column {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("source_remember")
+                .toggleable(rememberSource, role = Role.Checkbox, onValueChange = onRemember),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(checked = rememberSource, onCheckedChange = null)
+            Text(stringResource(R.string.source_remember), modifier = Modifier.padding(start = 12.dp),
+                color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
+        }
+        ReadingSourceChoices(selected, supportsServer, includeBrowser = false, onChoose = onChoose)
     }
 }

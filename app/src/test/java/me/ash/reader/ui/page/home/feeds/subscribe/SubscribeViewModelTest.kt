@@ -18,6 +18,7 @@ import kotlinx.coroutines.test.setMain
 import me.ash.reader.R
 import me.ash.reader.domain.model.account.Account
 import me.ash.reader.domain.model.group.Group
+import me.ash.reader.domain.model.feed.SubscriptionChoice
 import me.ash.reader.domain.service.AbstractRssRepository
 import me.ash.reader.domain.service.AccountService
 import me.ash.reader.domain.service.RssService
@@ -142,6 +143,32 @@ class SubscribeViewModelTest {
         verifyNoSubscription(fixture.repository)
     }
 
+    @Test fun sourceChoiceIsExclusiveAndSubmittingTwiceOnlyAddsOnce() = runTest(dispatcher) {
+        val f = fixture()
+        val url = "https://example.com/rss"
+        val result = searchResult(url)
+        whenever(f.repository.isFeedExist(any())).thenReturn(false)
+        whenever(f.helper.searchFeed(url)).thenReturn(result)
+        f.viewModel.showDrawer()
+        runCurrent()
+        input(f.viewModel, url)
+        f.viewModel.searchFeed()
+        runCurrent()
+        f.viewModel.chooseReadingSource(SubscriptionChoice.BROWSER)
+        f.viewModel.chooseReadingSource(SubscriptionChoice.FULL)
+        f.viewModel.chooseReadingSource(SubscriptionChoice.ORIGINAL)
+        f.viewModel.subscribe()
+        f.viewModel.subscribe()
+        f.viewModel.chooseReadingSource(SubscriptionChoice.SERVER)
+        assertEquals(SubscriptionChoice.ORIGINAL, (f.viewModel.subscribeState.value as SubscribeState.Configure).source)
+        f.viewModel.hideDrawer()
+        f.viewModel.showDrawer()
+        runCurrent()
+        verify(f.repository).subscribe(url, result.feed, "1\u0024group", false, false, false, false,
+            SubscriptionChoice.ORIGINAL.mode)
+        assertTrue(f.viewModel.subscribeState.value is SubscribeState.Idle)
+    }
+
     @Test fun `newsletter uses direct feed lookup and cannot enable automatic publisher reading`() = runTest(dispatcher) {
         val url = "https://feeds.example.com/private-token"
         val result = searchResult(url)
@@ -153,8 +180,7 @@ class SubscribeViewModelTest {
         input(fixture.viewModel, url)
         fixture.viewModel.searchFeed()
         runCurrent()
-        fixture.viewModel.toggleParseFullContentPreset()
-        fixture.viewModel.toggleOpenInBrowserPreset()
+        SubscriptionChoice.entries.forEach(fixture.viewModel::chooseReadingSource)
         val configured = fixture.viewModel.subscribeState.value as SubscribeState.Configure
         assertTrue(configured.newsletter)
         assertEquals(false, configured.fullContent)
@@ -202,7 +228,7 @@ class SubscribeViewModelTest {
         verify(repository, never()).subscribe(
             feedLink = any(), searchedFeed = any(), groupId = any(),
             isNotification = any(), isFullContent = any(), isBrowser = any(),
-            isNewsletter = any(),
+            isNewsletter = any(), displayMode = org.mockito.kotlin.anyOrNull(),
         )
     }
 

@@ -13,6 +13,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import me.ash.reader.domain.model.feed.SubscriptionChoice
+import me.ash.reader.domain.service.LocalRssService
 import kotlinx.coroutines.withContext
 import me.ash.reader.domain.model.feed.Feed
 import me.ash.reader.domain.model.group.Group
@@ -49,9 +54,11 @@ constructor(
         }
     }
 
-    suspend fun fetchFeed(feedId: String) {
+    private val sourceChanges = Mutex()
+
+    suspend fun fetchFeed(feedId: String) = sourceChanges.withLock {
         val feed = rssService.get().findFeedById(feedId)
-        _feedOptionUiState.update { it.copy(feed = feed, selectedGroupId = feed?.groupId ?: "") }
+        _feedOptionUiState.update { it.copy(feed = feed, selectedGroupId = feed?.groupId.orEmpty(), sourceSaveFailed = false) }
     }
 
     fun showNewGroupDialog() {
@@ -67,72 +74,70 @@ constructor(
     }
 
     fun addNewGroup() {
-        if (_feedOptionUiState.value.newGroupContent.isNotBlank()) {
-            applicationScope.launch {
-                selectedGroup(
-                    rssService
-                        .get()
-                        .addGroup(
-                            destFeed = _feedOptionUiState.value.feed,
-                            newGroupName = _feedOptionUiState.value.newGroupContent,
-                        )
-                )
-                hideNewGroupDialog()
-            }
+        val state = _feedOptionUiState.value
+        val target = state.feed ?: return
+        if (state.newGroupContent.isBlank()) return
+        applicationScope.launch {
+            val groupId = rssService.get().addGroup(destFeed = target, newGroupName = state.newGroupContent)
+            moveToGroup(target, groupId)
+            if (_feedOptionUiState.value.feed?.id == target.id) hideNewGroupDialog()
         }
     }
 
     fun selectedGroup(groupId: String) {
-        applicationScope.launch(ioDispatcher) {
-            _feedOptionUiState.value.feed?.let {
-                rssService
-                    .get()
-                    .moveFeed(originGroupId = it.groupId, feed = it.copy(groupId = groupId))
-                fetchFeed(it.id)
+        val target = _feedOptionUiState.value.feed ?: return
+        applicationScope.launch(ioDispatcher) { moveToGroup(target, groupId) }
+    }
+
+    private suspend fun moveToGroup(target: Feed, groupId: String) {
+        rssService.get().moveFeed(originGroupId = target.groupId, feed = target.copy(groupId = groupId))
+        refreshIfSelected(target)
+    }
+
+    private suspend fun refreshIfSelected(target: Feed) = sourceChanges.withLock {
+        val active = _feedOptionUiState.value.feed ?: return@withLock
+        if (active.id != target.id || active.accountId != target.accountId) return@withLock
+        val feed = rssService.get().findFeedById(target.id)?.takeIf { it.accountId == target.accountId } ?: return@withLock
+        _feedOptionUiState.update { it.copy(feed = feed, selectedGroupId = feed.groupId) }
+    }
+
+    // Queue taps in UI order. Only refresh the drawer that issued the write.
+    private fun changePreferences(action: suspend (Feed) -> Unit) {
+        val target = _feedOptionUiState.value.feed ?: return
+        viewModelScope.launch {
+            sourceChanges.withLock {
+                val active = _feedOptionUiState.value.feed ?: return@withLock
+                if (active.id != target.id || active.accountId != target.accountId) return@withLock
+                try {
+                    val updated = withContext(ioDispatcher) {
+                        action(active)
+                        checkNotNull(rssService.get().findFeedById(active.id)?.takeIf { it.accountId == active.accountId })
+                    }
+                    _feedOptionUiState.update { it.copy(feed = updated, sourceSaveFailed = false) }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    _feedOptionUiState.update { it.copy(sourceSaveFailed = true) }
+                }
             }
         }
     }
 
-    fun changeParseFullContentPreset() {
-        viewModelScope.launch(ioDispatcher) {
-            _feedOptionUiState.value.feed?.let {
-                if (it.isNewsletter) return@launch
-                val isFullContent = !it.isFullContent
-                val isBrowser = if (isFullContent) false else it.isBrowser
-                feedDao.updateReaderPreferencesIfOrdinary(it.accountId, it.id, isFullContent, isBrowser)
-                fetchFeed(it.id)
-            }
-        }
+    fun chooseReadingSource(choice: SubscriptionChoice) = changePreferences { feed ->
+        if (feed.isNewsletter) return@changePreferences
+        val repository = rssService.get()
+        if (choice == SubscriptionChoice.SERVER && repository is LocalRssService) return@changePreferences
+        val mode = choice.mode
+        if (mode == null) repository.rememberBrowserPreference(feed)
+        else repository.rememberDisplayMode(feed, mode)
     }
 
-    fun changeOpenInBrowserPreset() {
-        viewModelScope.launch(ioDispatcher) {
-            _feedOptionUiState.value.feed?.let {
-                if (it.isNewsletter) return@launch
-                val isBrowser = !it.isBrowser
-                val isFullContent = if (isBrowser) false else it.isFullContent
-                feedDao.updateReaderPreferencesIfOrdinary(it.accountId, it.id, isFullContent, isBrowser)
-                fetchFeed(it.id)
-            }
-        }
+    fun changeAllowNotificationPreset() = changePreferences { feed ->
+        feedDao.updateNotification(feed.accountId, feed.id, !feed.isNotification)
     }
 
-    fun changeAllowNotificationPreset() {
-        viewModelScope.launch(ioDispatcher) {
-            _feedOptionUiState.value.feed?.let {
-                feedDao.updateNotification(it.accountId, it.id, !it.isNotification)
-                fetchFeed(it.id)
-            }
-        }
-    }
-
-    fun changeNewsletterSource() {
-        viewModelScope.launch(ioDispatcher) {
-            _feedOptionUiState.value.feed?.let { feed ->
-                feedDao.updateNewsletter(feed.accountId, feed.id, !feed.isNewsletter)
-                fetchFeed(feed.id)
-            }
-        }
+    fun changeNewsletterSource() = changePreferences { feed ->
+        feedDao.updateNewsletter(feed.accountId, feed.id, !feed.isNewsletter)
     }
 
     fun delete(callback: () -> Unit = {}) {
@@ -223,13 +228,14 @@ constructor(
             if (feed.isNewsletter) return
             viewModelScope.launch(ioDispatcher) {
                 rssHelper.fetchAndSaveRssIcon(feedDao, feed)
-                fetchFeed(feed.id)
+                refreshIfSelected(feed)
             }
         }
     }
 }
 
 data class FeedOptionUiState(
+    val sourceSaveFailed: Boolean = false,
     val feed: Feed? = null,
     val selectedGroupId: String = "",
     val newGroupContent: String = "",

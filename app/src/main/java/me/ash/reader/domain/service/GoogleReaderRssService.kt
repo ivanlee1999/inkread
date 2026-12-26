@@ -152,22 +152,24 @@ constructor(
         isFullContent: Boolean,
         isBrowser: Boolean,
         isNewsletter: Boolean,
+        displayMode: me.ash.reader.domain.model.feed.SubscriptionDisplayMode?,
     ) {
         val accountId = accountService.getCurrentAccountId()
-        val quickAdd = getGoogleReaderAPI().subscriptionQuickAdd(feedLink, isPrivateFeed = isNewsletter)
+        val api = getGoogleReaderAPI()
+        val quickAdd = api.subscriptionQuickAdd(feedLink, isPrivateFeed = isNewsletter)
         val feedId = quickAdd.streamId?.ofFeedStreamIdToId()
         requireNotNull(feedId) { "feedId is null" }
         val feedTitle = searchedFeed.title
         requireNotNull(feedTitle) { "feedTitle is null" }
 
-        getGoogleReaderAPI()
-            .subscriptionEdit(
+        check(accountService.getCurrentAccountId() == accountId)
+        api.subscriptionEdit(
                 destFeedId = feedId,
                 destCategoryId = groupId.dollarLast(),
                 destFeedName = feedTitle,
                 isPrivateFeed = isNewsletter,
             )
-        feedDao.insert(
+        feedDao.addSubscription(
             Feed(
                 id = accountId.spacerDollar(feedId),
                 name = feedTitle,
@@ -178,6 +180,7 @@ constructor(
                 isFullContent = isFullContent && !isNewsletter,
                 isBrowser = isBrowser && !isNewsletter,
                 isNewsletter = isNewsletter,
+                displayMode = displayMode?.value?.takeUnless { isNewsletter || isBrowser },
             )
         )
         // TODO: When users need to subscribe to multiple feeds continuously, this makes them
@@ -712,12 +715,12 @@ constructor(
                     val updated = result.updated
                     val fetchedItems = result.items
                     if (fetchedItems == null) return@async emptyList()
-                    fetchedItems.fastFilteredMap(
+                    fetchedItems.filterNotNull().fastFilteredMap(
                         predicate = { it.id?.isValidItemId() == true && !it.origin?.streamId?.ofFeedStreamIdToId().isNullOrBlank() },
                         transform = {
                             val articleId = it.id!!.shortId
                             val body = it.feedBody()
-                            val articleUrl = findArticleURL(it)
+                            val articleUrl = it.articleUrl()
                             Article(
                                 id = accountId.spacerDollar(articleId),
                                 date =
@@ -739,7 +742,7 @@ constructor(
                                 isStarred = starredIds.contains(articleId),
                                 updateAt =
                                     updated?.let { Date(updated * 1000L) }
-                                        ?: it.crawlTimeMsec?.let { Date(it.toLong()) }
+                                        ?: it.crawlTimeMsec?.toLongOrNull()?.let { Date(it) }
                                         ?: currentDate,
                             )
                         },
@@ -767,12 +770,6 @@ constructor(
             .awaitAll()
             .flatten()
     }
-
-    private fun findArticleURL(it: GoogleReaderDTO.Item) =
-        it.canonical?.firstNotNullOfOrNull { link -> link.href?.takeIf(String::isNotBlank) }
-            ?: it.alternate?.firstNotNullOfOrNull { link -> link.href?.takeIf(String::isNotBlank) }
-            ?: it.origin?.htmlUrl
-            ?: ""
 
     override suspend fun markAsRead(
         groupId: String?,
