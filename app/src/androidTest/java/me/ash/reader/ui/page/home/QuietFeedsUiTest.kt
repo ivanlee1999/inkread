@@ -4,6 +4,10 @@ import android.app.Notification
 import android.content.Context
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import me.ash.reader.ui.page.home.flow.EInkPaginationBar
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import java.util.Date
@@ -19,6 +23,31 @@ import org.junit.Test
 class QuietFeedsUiTest {
     @get:Rule val compose = createComposeRule()
     private val context: Context = ApplicationProvider.getApplicationContext()
+
+    @Test fun standaloneStoryHasNoDeadPageOrArticleArrows() {
+        compose.setContent {
+            EInkPaginationBar(1, 1, {}, {}, onLibraryActions = {}, onBack = {}, progress = 100)
+        }
+        compose.onNodeWithText("100%").assertIsDisplayed()
+        for (label in listOf(R.string.previous_page, R.string.next_page,
+            R.string.reader_previous_article, R.string.next_article)) {
+            compose.onNodeWithContentDescription(context.getString(label)).assertDoesNotExist()
+        }
+        compose.onNodeWithContentDescription(context.getString(R.string.reader_library_actions)).assertIsDisplayed()
+    }
+
+    @Test fun articleNavigationWorksIndependentlyOfSinglePageProgress() {
+        var next = 0
+        compose.setContent {
+            EInkPaginationBar(1, 1, {}, {}, currentArticleIndex = 1, totalArticleCount = 2,
+                progress = 100, onNextArticle = { next++ })
+        }
+        compose.onNodeWithText(context.getString(R.string.reader_article_position, 1, 2)).assertIsDisplayed()
+        compose.onNodeWithText("1 / 1 (100%)").assertDoesNotExist()
+        compose.onNodeWithContentDescription(context.getString(R.string.reader_previous_article)).assertIsNotEnabled()
+        compose.onNodeWithContentDescription(context.getString(R.string.next_article)).performClick()
+        compose.runOnIdle { assertEquals(1, next) }
+    }
 
     @Test fun emptyFilterOffersAllFeedsAndAccountSwitching() {
         var all = false

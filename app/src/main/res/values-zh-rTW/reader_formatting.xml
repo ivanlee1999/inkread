@@ -60,4 +60,12 @@
     <string name="reader_formatting_label_unit">%1$s (%2$s)</string>
     <string name="reader_formatting_line_height_hint">實際行高會依字型保持最低安全間距，避免文字重疊並確保選字準確。您選擇的數值仍會儲存。</string>
     <string name="reader_setup_failed">無法儲存設定。請檢查裝置儲存空間後重試。</string>
+    <string name="reader_library_actions">已儲存文章的操作</string>
+    <string name="reader_save_to_library">儲存到閱讀庫</string>
+    <string name="reader_undo_highlight">復原螢光標記</string>
+    <string name="reader_controls_label">閱讀工具列</string>
+    <string name="reader_controls_shown">已顯示</string>
+    <string name="reader_controls_hidden">已隱藏</string>
+    <string name="reader_controls_show">顯示閱讀工具列</string>
+    <string name="reader_controls_hide">隱藏閱讀工具列</string>
 </resources>

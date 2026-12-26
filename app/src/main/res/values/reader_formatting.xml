@@ -60,4 +60,12 @@
     <string name="reader_formatting_label_unit">%1$s (%2$s)</string>
     <string name="reader_formatting_line_height_hint">A font-based minimum prevents overlap and keeps text selection accurate. Your chosen value is preserved.</string>
     <string name="reader_setup_failed">Couldn’t save your choice. Check device storage and try again.</string>
+    <string name="reader_library_actions">Saved article actions</string>
+    <string name="reader_save_to_library">Save to library</string>
+    <string name="reader_undo_highlight">Undo highlight</string>
+    <string name="reader_controls_label">Reading controls</string>
+    <string name="reader_controls_shown">Shown</string>
+    <string name="reader_controls_hidden">Hidden</string>
+    <string name="reader_controls_show">Show reading controls</string>
+    <string name="reader_controls_hide">Hide reading controls</string>
 </resources>

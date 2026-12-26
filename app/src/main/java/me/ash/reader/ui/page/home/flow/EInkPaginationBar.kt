@@ -35,6 +35,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogWindowProvider
@@ -92,16 +94,22 @@ fun EInkPaginationBar(
     ) {
         // The reader retains its progress line as the top edge with controls open.
         if (progress == null) Divider(color = Color.Black, thickness = 1.dp)
+        val hasPages = totalPages > 1
+        val hasArticlePosition = currentArticleIndex != null && totalArticleCount != null
         Row(
             modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onPrev, enabled = currentPage > 1, modifier = Modifier.size(48.dp)) {
+            if (hasPages) IconButton(onClick = onPrev, enabled = currentPage > 1, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.previous_page), tint = tone(currentPage > 1))
             }
             Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = if (progress != null) "$currentPage / $totalPages ($progress%)" else "$currentPage / $totalPages",
+                if (hasPages || (!hasArticlePosition && totalArticles == null)) Text(
+                    text = when {
+                        progress == null -> "$currentPage / $totalPages"
+                        !hasPages -> "$progress%"
+                        else -> "$currentPage / $totalPages ($progress%)"
+                    },
                     fontSize = 16.sp,
                     textAlign = TextAlign.Center,
                     fontWeight = FontWeight.SemiBold,
@@ -110,14 +118,18 @@ fun EInkPaginationBar(
                 if (totalArticles != null) {
                     Text(stringResource(R.string.articles_count, totalArticles), fontSize = 13.sp, color = Color.Black)
                 } else if (currentArticleIndex != null && totalArticleCount != null) {
-                    Text(stringResource(R.string.reader_article_position, currentArticleIndex, totalArticleCount), fontSize = 13.sp, color = Color.Black)
+                    Text(stringResource(R.string.reader_article_position, currentArticleIndex, totalArticleCount),
+                        fontSize = if (hasPages) 13.sp else 16.sp, color = Color.Black)
                 }
             }
-            IconButton(onClick = onNext, enabled = currentPage < totalPages, modifier = Modifier.size(48.dp)) {
+            if (hasPages) IconButton(onClick = onNext, enabled = currentPage < totalPages, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowForward, stringResource(R.string.next_page), tint = tone(currentPage < totalPages))
             }
         }
         if (onContentSource != null || onBack != null || onPrevArticle != null || onNextArticle != null || canDecreaseFontSize || canIncreaseFontSize || onFormattingClick != null || onSaveArticle != null || onLibraryActions != null || onSelectText != null || onAnnotationsClick != null) {
+            // Keep the two ends stable when moving between stories. A standalone
+            // saved article has no neighbours, so reserve neither button there.
+            val hasNeighbours = onPrevArticle != null || onNextArticle != null
             val previousArticle = stringResource(R.string.reader_previous_article)
             val nextArticle = stringResource(R.string.next_article)
             val smallerText = stringResource(R.string.reader_smaller_text)
@@ -136,9 +148,9 @@ fun EInkPaginationBar(
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back), tint = Color.Black)
                     }
                 }
-                IconButton(onClick = { onPrevArticle?.invoke() }, enabled = onPrevArticle != null, modifier = Modifier.size(48.dp)) {
-                    Text("⏮", color = tone(onPrevArticle != null), fontSize = 18.sp,
-                        fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { contentDescription = previousArticle })
+                if (hasNeighbours) IconButton(onClick = { onPrevArticle?.invoke() },
+                    enabled = onPrevArticle != null, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Rounded.SkipPrevious, previousArticle, tint = tone(onPrevArticle != null))
                 }
                 IconButton(onClick = onDecreaseFontSize, enabled = canDecreaseFontSize, modifier = Modifier.size(48.dp)) {
                     Text("A↓", color = tone(canDecreaseFontSize), fontSize = 18.sp,
@@ -166,10 +178,11 @@ fun EInkPaginationBar(
                 val save = onSaveArticle ?: onLibraryActions
                 if (save != null) {
                     val library = onSaveArticle == null
+                    val saveLabel = stringResource(if (library) R.string.reader_library_actions else R.string.reader_save_to_library)
                     Box(
                         Modifier.widthIn(min = 56.dp).heightIn(min = 48.dp)
                             .testTag(if (library) "reader_library_actions" else "reader_save_article")
-                            .semantics { contentDescription = if (library) "Saved article actions" else "Save to library" }
+                            .semantics { contentDescription = saveLabel }
                             .clickable(interactionSource = remember { MutableInteractionSource() },
                                 indication = null, role = Role.Button, onClick = save),
                         contentAlignment = Alignment.Center,
@@ -182,16 +195,16 @@ fun EInkPaginationBar(
                 if (onContentSource != null || onSelectText != null || onAnnotationsClick != null) {
                     ReaderMoreActions(onContentSource, onSelectText, onAnnotationsClick)
                 }
-                IconButton(onClick = { onNextArticle?.invoke() }, enabled = onNextArticle != null, modifier = Modifier.size(48.dp)) {
-                    Text("⏭", color = tone(onNextArticle != null), fontSize = 18.sp,
-                        fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { contentDescription = nextArticle })
+                if (hasNeighbours) IconButton(onClick = { onNextArticle?.invoke() },
+                    enabled = onNextArticle != null, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Rounded.SkipNext, nextArticle, tint = tone(onNextArticle != null))
                 }
             }
         }
         if (annotationStatus != null) Text(annotationStatus,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).testTag("reader_annotation_status"),
             color = Color.Black, style = MaterialTheme.typography.bodySmall)
-        if (onUndoAutoHighlight != null) Text("Undo highlight",
+        if (onUndoAutoHighlight != null) Text(stringResource(R.string.reader_undo_highlight),
             modifier = Modifier.fillMaxWidth().clickable(interactionSource = remember { MutableInteractionSource() },
                 indication = null, role = Role.Button, onClick = onUndoAutoHighlight)
                 .padding(horizontal = 12.dp, vertical = 14.dp).testTag("reader_annotation_undo"),

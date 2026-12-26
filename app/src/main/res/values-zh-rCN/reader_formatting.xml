@@ -60,4 +60,12 @@
     <string name="reader_formatting_label_unit">%1$s (%2$s)</string>
     <string name="reader_formatting_line_height_hint">实际行高会根据字体保持最低安全间距，避免文字重叠并确保选字准确。您选择的数值仍会保存。</string>
     <string name="reader_setup_failed">无法保存设置。请检查设备存储空间后重试。</string>
+    <string name="reader_library_actions">已保存文章的操作</string>
+    <string name="reader_save_to_library">保存到阅读库</string>
+    <string name="reader_undo_highlight">撤销高亮</string>
+    <string name="reader_controls_label">阅读工具栏</string>
+    <string name="reader_controls_shown">已显示</string>
+    <string name="reader_controls_hidden">已隐藏</string>
+    <string name="reader_controls_show">显示阅读工具栏</string>
+    <string name="reader_controls_hide">隐藏阅读工具栏</string>
 </resources>

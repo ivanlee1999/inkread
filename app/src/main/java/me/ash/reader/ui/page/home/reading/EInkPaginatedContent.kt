@@ -990,14 +990,17 @@ fun EInkPaginatedContent(
 
                 // Accessibility owns a semantic action, not a transparent touch
                 // overlay. Real bottom-area touches still reach the native WebView.
+                val controlsLabel = stringResource(R.string.reader_controls_label)
+                val controlsState = stringResource(if (bottomBarVisible) R.string.reader_controls_shown else R.string.reader_controls_hidden)
+                val controlsAction = stringResource(if (bottomBarVisible) R.string.reader_controls_hide else R.string.reader_controls_show)
                 if (!editingFormatting && !selectionActive && !annotationEditing && !annotationCapturePending) Box(
                     modifier = Modifier.fillMaxWidth().fillMaxHeight(.15f).align(Alignment.BottomCenter)
                         .testTag("reader_controls_toggle")
                         .semantics {
-                            contentDescription = "Reading controls"
-                            stateDescription = if (bottomBarVisible) "Shown" else "Hidden"
+                            contentDescription = controlsLabel
+                            stateDescription = controlsState
                             role = Role.Button
-                            onClick(if (bottomBarVisible) "Hide reading controls" else "Show reading controls") {
+                            onClick(controlsAction) {
                                 if (!selectionOwnsInput()) bottomBarVisible = !bottomBarVisible
                                 true
                             }
@@ -1350,7 +1353,7 @@ internal class EInkAnnotationWebView(context: android.content.Context) : WebView
             action(ADD_NOTE, "Add note", 2, annotationActionsEnabled() && !resizing)
             action(SAVE_RESIZE, "Save highlight", 1, resizing && resizeActionsEnabled())
             action(CANCEL_RESIZE, "Cancel", 2, resizing)
-            action(UNDO_AUTO, "Undo highlight", 3, undoAutoHighlightAvailable() && !resizing)
+            action(UNDO_AUTO, context.getString(R.string.reader_undo_highlight), 3, undoAutoHighlightAvailable() && !resizing)
             return changed
         }
         override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {

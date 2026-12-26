@@ -802,8 +802,8 @@ class EInkReaderFormattingUiTest {
         assertEquals("The toolbar regression exercises an actual 240 dp window", 240f, row.right.value - row.left.value, .5f)
         val controls = listOf(
             compose.onNodeWithContentDescription(context.getString(me.ash.reader.R.string.back)),
-            compose.onNodeWithText("⏮"), compose.onNodeWithText("A↓"), compose.onNodeWithText("A↑"),
-            compose.onNodeWithTag("reader_formatting_open"), compose.onNodeWithText("⏭"))
+            compose.onNodeWithContentDescription(context.getString(me.ash.reader.R.string.reader_previous_article)), compose.onNodeWithText("A↓"), compose.onNodeWithText("A↑"),
+            compose.onNodeWithTag("reader_formatting_open"), compose.onNodeWithContentDescription(context.getString(me.ash.reader.R.string.next_article)))
         val bounds = controls.mapIndexed { index, control ->
             control.assertIsDisplayed().assertIsEnabled()
             assertTouchTarget(control, "secondary toolbar control $index")
