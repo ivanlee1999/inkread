@@ -29,8 +29,6 @@ import me.ash.reader.infrastructure.preference.SettingsProvider
 import me.ash.reader.infrastructure.readwise.ReadwiseConnectionManager
 import me.ash.reader.infrastructure.rss.OPMLDataSource
 import me.ash.reader.infrastructure.rss.RssHelper
-import me.ash.reader.ui.ext.del
-import me.ash.reader.ui.ext.getLatestApk
 import me.ash.reader.ui.ext.isGitHub
 import okhttp3.OkHttpClient
 import timber.log.Timber
@@ -95,7 +93,7 @@ class AndroidApp : Application(), Configuration.Provider {
      * When the application startup.
      * 1. Set the uncaught exception handler
      * 2. Initialize the default account if there is none
-     * 3. Synchronize once
+     * 3. Initialize sync workers
      * 4. Check for new version
      */
     override fun onCreate() {
@@ -138,10 +136,7 @@ class AndroidApp : Application(), Configuration.Provider {
     private suspend fun accountInit() {
         withContext(ioDispatcher) {
             if (accountService.isNoAccount()) {
-                launch { accountService.initWithDefaultAccount() }
-                    .invokeOnCompletion {
-                        rssService.get().doSyncOneTime(accountService.getCurrentAccountId())
-                    }
+                accountService.initWithDefaultAccount()
             }
         }
     }
@@ -152,9 +147,6 @@ class AndroidApp : Application(), Configuration.Provider {
 
     private suspend fun checkUpdate() {
         if (!isGitHub) return
-        withContext(ioDispatcher) {
-            applicationContext.getLatestApk().let { if (it.exists()) it.del() }
-        }
         appService.checkUpdate(showToast = false)
     }
 }

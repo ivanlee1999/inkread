@@ -32,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import me.ash.reader.R
+import me.ash.reader.ui.page.home.feeds.rememberNotificationChange
 import me.ash.reader.ui.ext.collectAsStateValue
 import me.ash.reader.ui.interaction.alphaIndicationSelectable
 
@@ -75,18 +76,15 @@ fun AllAllowNotificationDialog(
     if (groupOptionUiState.allAllowNotificationDialogVisible) {
         var enabled by remember { mutableStateOf(true) }
 
+        val applyAlerts = rememberNotificationChange(enabling = enabled) {
+            groupOptionViewModel.allAllowNotification(enabled) {
+                groupOptionViewModel.hideAllAllowNotificationDialog()
+                onConfirm()
+            }
+        }
         AlertDialog(
             onDismissRequest = { groupOptionViewModel.hideAllAllowNotificationDialog() },
-            confirmButton = {
-                ApplyButton(
-                    onClick = {
-                        groupOptionViewModel.allAllowNotification(enabled) {
-                            groupOptionViewModel.hideAllAllowNotificationDialog()
-                            onConfirm()
-                        }
-                    }
-                )
-            },
+            confirmButton = { ApplyButton(onClick = applyAlerts) },
             dismissButton = {
                 CancelButton(onClick = { groupOptionViewModel.hideAllAllowNotificationDialog() })
             },

@@ -101,8 +101,8 @@
     <string name="tips_and_support">提示和支援</string>
     <string name="tips_and_support_desc">關於、贊助、開放原始碼授權</string>
     <string name="welcome">歡迎</string>
-    <string name="tos_tips">請詳閱並同意 Read You 的服務條款與隱私權政策以繼續使用。</string>
-    <string name="browse_tos_tips">瀏覽<i><u>服務條款與隱私權政策</u></i></string>
+    <string name="tos_tips">繼續前，請閱讀服務條款和隱私政策。</string>
+    <string name="browse_tos_tips">服務條款和隱私政策</string>
     <string name="terms_of_service">服務條款</string>
     <string name="tos_content"><h5> 隱私權政策 </h5> <br/> <p> 我非常重視您的隱私。 </p> <br/> <p> <b>Read You</b> 不收集任何使用者資料，所有敏感資訊（密碼和其他帳戶資訊）都被安全地儲存在您裝置上的本機應用程式資料庫中。 </p> <br/> <p> <b>Read You</b> 將使用以下權限為您提供服務： </p> <br/> <p> - 存取網路權限（用於存取您所指定的線上內容） </p> <p> - 讀取網路狀態權限（用於判斷目前裝置是否擁有可供使用的網路條件） </p> <p> - 背景服務權限（用於定時自動地為您同步已收藏的內容） </p> <br/> <br/> <h5> 第三方服務 </h5> <br/> <p> 本政策不適用於您與 <b>Read You</b> 一起使用的第三方服務。您可以在所使用的第三方服務的網站上查閱相關的隱私權政策。 </p> <br/> <br/> <h5> 免責聲明 </h5> <br/> <p> <b>Read You</b> 僅是一款內容收藏工具。您在使用 <b>Read You</b> 的過程中，應遵守所在國家和地區的法律規範，因您的行為所產生的一切責任將由您個人承擔。 </p> <br/> <br/> <h5> 開放原始碼授權 </h5> <br/> <p> <b>Read You</b> 是一個使用 GNU GPL 3.0 開放原始碼授權條款的開源專案[1]，允許您免費使用、引用、修改 <b>Read You</b> 的原始碼，但不允許將修改後及其衍生的程式碼作為專有商業軟體進行發布和銷售。具體細節請查看完整的 GNU GPL 3.0 開放原始碼授權條款 [2]。 </p> <br/> <br/> <h5> 附錄 </h5> <br/> <p> - [1] https://github.com/ReadYouApp/ReadYou </p> <p> - [2] https://www.gnu.org/licenses/gpl-3.0.html </p></string>
     <string name="agree">同意</string>
@@ -345,7 +345,7 @@
     <string name="group_configuration_description">為「%2$s」中的來源設定「%1$s」</string>
     <string name="disabled">已停用</string>
     <string name="enabled">已啟用</string>
-    <string name="notifications_desc">有新的未讀文章時接收通知</string>
+    <string name="notifications_desc">每個訂閱來源的新文章合併為一則靜音通知。</string>
     <string name="open_in_browser_desc">在瀏覽器中開啟文章</string>
     <string name="parse_full_content_desc">從網頁擷取完整文章</string>
     <string name="enable">啟用</string>
@@ -371,4 +371,16 @@
     <string name="article_page_controls">頁面導覽</string>
     <string name="article_page_control_description">%1$d 篇文章。第 %2$d 頁，共 %3$d 頁。</string>
     <string name="article_page_position">第 %1$d 頁，共 %2$d 頁</string>
+    <string name="feed_alerts_blocked">請在系統設定中允許通知。</string>
+    <string name="feeds_empty_view">目前檢視中沒有訂閱來源</string>
+    <string name="saved_stories">已儲存</string>
+    <string name="reader_save_story">儲存</string>
+    <string name="reader_choose_text">選取文字</string>
+    <string name="reader_show_annotations">註解</string>
+    <string name="reader_choose_source">文章來源</string>
+    <string name="show_all_feeds">顯示全部訂閱來源</string>
+    <string name="feeds_empty_account">尚無訂閱</string>
+    <plurals name="feed_alert_count">
+        <item quantity="other">%1$d 篇新文章</item>
+    </plurals>
 </resources>

@@ -1,5 +1,12 @@
 package me.ash.reader.ui.page.home.feeds
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.app.NotificationManagerCompat
+import me.ash.reader.ui.ext.showToast
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.FlowRow
@@ -173,6 +180,10 @@ private fun Preset(
     }
     Spacer(modifier = Modifier.height(26.dp))
 
+    val notificationClick = rememberNotificationChange(
+        enabling = !selectedAllowNotificationPreset,
+        onChange = allowNotificationPresetOnClick,
+    )
     Subtitle(text = stringResource(R.string.preset))
     Spacer(modifier = Modifier.height(10.dp))
     FlowRow(
@@ -192,7 +203,7 @@ private fun Preset(
                 )
             },
         ) {
-            allowNotificationPresetOnClick()
+            notificationClick()
         }
         if (notSubscribeMode) {
             RYSelectionChip(
@@ -279,5 +290,27 @@ private fun NewGroupButton(onAddNewGroup: () -> Unit, modifier: Modifier) {
             contentDescription = stringResource(R.string.create_new_group),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/** Ask only for an explicit opt-in. A denied request never flips the saved switch. */
+@Composable
+internal fun rememberNotificationChange(enabling: Boolean, onChange: () -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val manager = NotificationManagerCompat.from(context)
+    val blocked = stringResource(R.string.feed_alerts_blocked)
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (enabling) {
+            if (granted && manager.areNotificationsEnabled()) onChange()
+            else context.showToast(blocked)
+        }
+    }
+    return {
+        when {
+            !enabling || manager.areNotificationsEnabled() -> onChange()
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
+                launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            else -> context.showToast(blocked)
+        }
     }
 }

@@ -1,12 +1,5 @@
 package me.ash.reader.ui.page.settings.tips
 
-import android.Manifest
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
-import android.util.Log
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -21,7 +14,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,10 +24,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import kotlinx.coroutines.Dispatchers
 import me.ash.reader.R
 import me.ash.reader.infrastructure.preference.*
-import me.ash.reader.infrastructure.net.Download
+import me.ash.reader.infrastructure.net.NetworkDataSource
 import me.ash.reader.ui.component.base.RYDialog
 import me.ash.reader.ui.ext.collectAsStateValue
-import me.ash.reader.ui.ext.installLatestApk
 import me.ash.reader.ui.ext.openURL
 
 @Composable
@@ -43,35 +34,12 @@ fun UpdateDialog(
     updateViewModel: UpdateViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
-    val githubUrl = stringResource(R.string.github_link)
     val updateUiState = updateViewModel.updateUiState.collectAsStateValue()
-    val downloadState = updateUiState.downloadFlow.collectAsState(initial = Download.NotYet).value
     val scope = rememberCoroutineScope { Dispatchers.IO }
     val newVersionNumber = LocalNewVersionNumber.current
     val newVersionPublishDate = LocalNewVersionPublishDate.current
     val newVersionLog = LocalNewVersionLog.current
     val newVersionSize = LocalNewVersionSize.current
-
-    val settings = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) {
-        context.installLatestApk()
-    }
-
-    val launcher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { result ->
-        if (result) {
-            context.installLatestApk()
-        } else {
-            settings.launch(
-                Intent(
-                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    Uri.parse("package:${context.packageName}"),
-                ),
-            )
-        }
-    }
 
     RYDialog(
         modifier = Modifier.heightIn(max = 400.dp),
@@ -106,50 +74,15 @@ fun UpdateDialog(
             }
         },
         confirmButton = {
-            TextButton(
-                onClick = {
-                    context.openURL("${githubUrl}/releases/latest", OpenLinkPreference.AutoPreferCustomTabs)
-                    // Disable automatic updates in F-Droid
-//                    if (downloadState !is Download.Progress) {
-//                        updateViewModel.dispatch(
-//                            UpdateViewAction.DownloadUpdate(
-//                                url = context.newVersionDownloadUrl,
-//                            )
-//                        )
-//                    }
-                }
-            ) {
-                Text(
-                    text = stringResource(R.string.update) + when (downloadState) {
-                        is Download.NotYet -> ""
-                        is Download.Progress -> " ${downloadState.percent}%"
-                        is Download.Finished -> {
-                            if (context.packageManager.canRequestPackageInstalls()) {
-                                Log.i(
-                                    "RLog",
-                                    "Download.Finished: ${downloadState.file.absolutePath}"
-                                )
-                                context.installLatestApk()
-                            } else {
-                                launcher.launch(Manifest.permission.REQUEST_INSTALL_PACKAGES)
-                            }
-                            ""
-                        }
-                    }
-                )
-            }
+            TextButton(onClick = {
+                context.openURL(NetworkDataSource.RELEASE_PAGE, OpenLinkPreference.AutoPreferCustomTabs)
+            }) { Text(stringResource(R.string.update)) }
         },
         dismissButton = {
-            if (downloadState !is Download.Progress) {
-                TextButton(
-                    onClick = {
-                        SkipVersionNumberPreference.put(context, scope, newVersionNumber.toString())
-                        updateViewModel.hideDialog()
-                    }
-                ) {
-                    Text(text = stringResource(R.string.skip_this_version))
-                }
-            }
+            TextButton(onClick = {
+                SkipVersionNumberPreference.put(context, scope, newVersionNumber.toString())
+                updateViewModel.hideDialog()
+            }) { Text(stringResource(R.string.skip_this_version)) }
         },
     )
 }

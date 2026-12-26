@@ -1,6 +1,5 @@
 package me.ash.reader.infrastructure.android
 
-import android.Manifest
 import android.content.Intent
 import android.database.CursorWindow
 import android.os.Build
@@ -9,7 +8,6 @@ import android.util.Log
 import android.view.KeyEvent
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -17,7 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.util.Consumer
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation3.runtime.NavBackStack
@@ -94,20 +91,6 @@ class MainActivity : AppCompatActivity() {
             field.set(null, 100 * 1024 * 1024) // 100MB is the new cursor window size
         } catch (e: Exception) {
             Log.e("RLog", "Unable to increase cursor window size: ${e.printStackTrace()}")
-        }
-
-        val requestPermissionLauncher =
-            this.registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted
-                ->
-                if (isGranted) {} else { // Permission denied }
-                }
-            }
-
-        if (
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                !NotificationManagerCompat.from(this).areNotificationsEnabled()
-        ) {
-            requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
 
         // A restored coordinator owns its pending request. Never replay the Activity's original

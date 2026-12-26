@@ -4,20 +4,15 @@ import android.content.Context
 import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.withContext
 import me.ash.reader.R
 import me.ash.reader.domain.model.general.toVersion
 import me.ash.reader.infrastructure.di.IODispatcher
 import me.ash.reader.infrastructure.di.MainDispatcher
-import me.ash.reader.infrastructure.net.Download
 import me.ash.reader.infrastructure.net.NetworkDataSource
-import me.ash.reader.infrastructure.net.downloadToFileWithProgress
 import me.ash.reader.infrastructure.preference.*
 import me.ash.reader.infrastructure.preference.NewVersionSizePreference.formatSize
 import me.ash.reader.ui.ext.getCurrentVersion
-import me.ash.reader.ui.ext.getLatestApk
 import me.ash.reader.ui.ext.showToast
 import me.ash.reader.ui.ext.skipVersionNumber
 import javax.inject.Inject
@@ -34,7 +29,7 @@ class AppService @Inject constructor(
 
     suspend fun checkUpdate(showToast: Boolean = true): Boolean? = withContext(ioDispatcher) {
         try {
-            val response = networkDataSource.getReleaseLatest(context.getString(R.string.update_link))
+            val response = networkDataSource.getReleaseLatest(NetworkDataSource.RELEASE_API)
             when {
                 response.code() == 403 -> {
                     withContext(mainDispatcher) {
@@ -53,12 +48,13 @@ class AppService @Inject constructor(
             val skipVersion = context.skipVersionNumber.toVersion()
             val currentVersion = context.getCurrentVersion()
             val latest = response.body()!!
-            val latestVersion = latest.tag_name.toVersion()
-//            val latestVersion = "1.0.0".toVersion()
+            val apk = latest.assets?.firstOrNull { it.name?.endsWith(".apk", ignoreCase = true) == true }
+                ?: return@withContext false
+            val latestVersion = latest.tag_name?.removePrefix("v").toVersion()
             val latestLog = latest.body ?: ""
             val latestPublishDate = latest.published_at ?: latest.created_at ?: ""
-            val latestSize = latest.assets?.first()?.size ?: 0
-            val latestDownloadUrl = latest.assets?.first()?.browser_download_url ?: ""
+            val latestSize = apk.size ?: 0
+            val latestDownloadUrl = apk.browser_download_url ?: ""
 
             Log.i("RLog", "current version $currentVersion")
             if (latestVersion.whetherNeedUpdate(currentVersion, skipVersion)) {
@@ -81,20 +77,4 @@ class AppService @Inject constructor(
             null
         }
     }
-
-    suspend fun downloadFile(url: String): Flow<Download> =
-        withContext(ioDispatcher) {
-            Log.i("RLog", "downloadFile start: $url")
-            try {
-                return@withContext networkDataSource.downloadFile(url)
-                    .downloadToFileWithProgress(context.getLatestApk())
-            } catch (e: Exception) {
-                e.printStackTrace()
-                Log.e("RLog", "downloadFile: ${e.message}")
-                withContext(mainDispatcher) {
-                    context.showToast(context.getString(R.string.download_failure))
-                }
-            }
-            emptyFlow()
-        }
 }

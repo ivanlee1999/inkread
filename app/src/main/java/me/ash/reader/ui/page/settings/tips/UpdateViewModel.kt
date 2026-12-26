@@ -7,7 +7,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import me.ash.reader.domain.service.AppService
-import me.ash.reader.infrastructure.net.Download
 import me.ash.reader.ui.ext.isGitHub
 import javax.inject.Inject
 
@@ -58,23 +57,8 @@ class UpdateViewModel @Inject constructor(
         }
     }
 
-    fun downloadUpdate(url: String) {
-        viewModelScope.launch {
-            _updateUiState.update {
-                it.copy(
-                    downloadFlow = flow { emit(Download.Progress(0)) }
-                )
-            }
-            _updateUiState.update {
-                it.copy(
-                    downloadFlow = appService.downloadFile(url)
-                )
-            }
-        }
-    }
 }
 
 data class UpdateUiState(
     val updateDialogVisible: Boolean = false,
-    val downloadFlow: Flow<Download> = emptyFlow(),
 )

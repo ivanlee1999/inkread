@@ -66,6 +66,7 @@ class FeedsViewModel @Inject constructor(
     val syncWorkLiveData = workManager.getWorkInfosByTagLiveData(SyncWorker.SYNC_TAG)
 
     val filterStateFlow = filterStateUseCase.filterStateFlow
+    val unfilteredFeeds = groupWithFeedsListUseCase.feedsFlow
     val groupWithFeedsListFlow = groupWithFeedsListUseCase.groupWithFeedListFlow
 
     var currentJob: Job? = null
@@ -157,62 +158,6 @@ class FeedsViewModel @Inject constructor(
                 }
         }
     }
-
-//    @OptIn(ExperimentalCoroutinesApi::class)
-//    fun pullFeeds(filterState: FilterState, hideEmptyGroups: Boolean) {
-//        val isStarred = filterState.filter.isStarred()
-//        val isUnread = filterState.filter.isUnread()
-//        _feedsUiState.update {
-//            val important = rssService.get().pullImportant(isStarred, isUnread)
-//            it.copy(
-////                importantSum = important
-////                    .mapLatest {
-////                        (it["sum"] ?: 0).run {
-////                            androidStringsHelper.getQuantityString(
-////                                when {
-////                                    isStarred -> R.plurals.starred_desc
-////                                    isUnread -> R.plurals.unread_desc
-////                                    else -> R.plurals.all_desc
-////                                },
-////                                this,
-////                                this
-////                            )
-////                        }
-////                    }.flowOn(defaultDispatcher),
-//                groupWithFeedList = combine(
-//                    important,
-//                    rssService.get().pullFeeds()
-//                ) { importantMap, groupWithFeedList ->
-//                    val groupIterator = groupWithFeedList.iterator()
-//                    while (groupIterator.hasNext()) {
-//                        val groupWithFeed = groupIterator.next()
-//                        val groupImportant = importantMap[groupWithFeed.group.id] ?: 0
-//                        if (hideEmptyGroups && (isStarred || isUnread) && groupImportant == 0) {
-//                            groupIterator.remove()
-//                            continue
-//                        }
-//                        groupWithFeed.group.important = groupImportant
-//                        val feedIterator = groupWithFeed.feeds.iterator()
-//                        while (feedIterator.hasNext()) {
-//                            val feed = feedIterator.next()
-//                            val feedImportant = importantMap[feed.id] ?: 0
-//                            groupWithFeed.group.feeds++
-//                            if (hideEmptyGroups && (isStarred || isUnread) && feedImportant == 0) {
-//                                feedIterator.remove()
-//                                continue
-//                            }
-//                            feed.important = feedImportant
-//                        }
-//                    }
-//                    groupWithFeedList
-//                }.mapLatest { list ->
-//                    list.filter { (group, feeds) ->
-//                        group.id != feedsUiState.value.account?.id?.getDefaultGroupId() || feeds.isNotEmpty()
-//                    }
-//                }.flowOn(defaultDispatcher),
-//            )
-//        }
-//    }
 }
 
 data class FeedsUiState(

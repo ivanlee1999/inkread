@@ -102,8 +102,8 @@
     <string name="tips_and_support">提示和支持</string>
     <string name="tips_and_support_desc">关于、赞助者、开源许可证</string>
     <string name="welcome">欢迎</string>
-    <string name="tos_tips">在此之前，请阅读并同意 Read You 的服务条款与隐私政策。</string>
-    <string name="browse_tos_tips">查看《<i><u>服务条款与隐私政策</u></i>》</string>
+    <string name="tos_tips">继续前，请阅读服务条款和隐私政策。</string>
+    <string name="browse_tos_tips">服务条款和隐私政策</string>
     <string name="terms_of_service">服务条款</string>
     <string name="tos_content"><h5> 隐私政策 </h5> <br/> <p> 我们非常重视您的隐私。 </p> <br/> <p> <b>Read You</b> 不收集任何用户数据，所有敏感信息（密码和其他账户信息）都安全地存储在您设备上的本地应用数据库中。 </p> <br/> <p> <b>Read You</b> 将使用以下权限为您提供服务： </p> <br/> <p> - 访问网络权限（用于访问您所指定的在线内容） </p> <p> - 获取网络状态权限（用于确定当前设备是否拥有可用的网络条件） </p> <p> - 后台服务权限（用于定时自动地为您同步已收藏的内容） </p> <br/> <br/> <h5> 第三方服务 </h5> <br/> <p> 本政策不适用于您与 <b>Read You</b> 一起使用的第三方服务。您可以在所使用的第三方服务的网站上查阅相关的隐私政策。 </p> <br/> <br/> <h5> 免责声明 </h5> <br/> <p> <b>Read You</b> 仅是一款内容收藏工具。您在使用 <b>Read You</b> 的过程中，应遵守所在国家和地区的法律法规，因您的行为所产生的一切责任将由您个人承担。 </p> <br/> <br/> <h5> 开源许可 </h5> <br/> <p> <b>Read You</b> 是一个使用 GNU GPL 3.0 开源许可协议的开源项目[1]，允许您免费使用、引用、修改 <b>Read You</b> 的源代码，但不允许修改后和其衍生的代码作为闭源的商业软件进行发布和销售。具体细节请查看完整的 GNU GPL 3.0 开源许可协议 [2]。 </p> <br/> <br/> <h5> 附录 </h5> <br/> <p> - [1] https://github.com/ReadYouApp/ReadYou </p> <p> - [2] https://www.gnu.org/licenses/gpl-3.0.html </p></string>
     <string name="agree">同意并继续</string>
@@ -345,7 +345,7 @@
     <string name="group_configuration_description">配置“%2$s”内订阅源的“%1$s”</string>
     <string name="disabled">已停用</string>
     <string name="enabled">已启用</string>
-    <string name="notifications_desc">有新的未读文章时获取通知</string>
+    <string name="notifications_desc">每个订阅源的新文章合并为一条静默通知。</string>
     <string name="open_in_browser_desc">在浏览器中打开文章</string>
     <string name="parse_full_content_desc">从网页获取完整内容</string>
     <string name="enable">启用</string>
@@ -371,4 +371,16 @@
     <string name="article_page_controls">页面导航</string>
     <string name="article_page_control_description">%1$d 篇文章。第 %2$d 页，共 %3$d 页。</string>
     <string name="article_page_position">第 %1$d 页，共 %2$d 页</string>
+    <string name="feed_alerts_blocked">请在系统设置中允许通知。</string>
+    <string name="feeds_empty_view">当前视图中暂无订阅源</string>
+    <string name="saved_stories">已保存</string>
+    <string name="reader_save_story">保存</string>
+    <string name="reader_choose_text">选择文本</string>
+    <string name="reader_show_annotations">批注</string>
+    <string name="reader_choose_source">文章来源</string>
+    <string name="show_all_feeds">显示全部订阅源</string>
+    <string name="feeds_empty_account">暂无订阅</string>
+    <plurals name="feed_alert_count">
+        <item quantity="other">%1$d 篇新文章</item>
+    </plurals>
 </resources>

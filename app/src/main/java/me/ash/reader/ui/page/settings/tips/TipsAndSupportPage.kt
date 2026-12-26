@@ -62,6 +62,7 @@ import androidx.graphics.shapes.Morph
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import kotlinx.coroutines.launch
 import me.ash.reader.R
+import me.ash.reader.infrastructure.net.NetworkDataSource
 import me.ash.reader.infrastructure.preference.OpenLinkPreference
 import me.ash.reader.ui.component.base.FeedbackIconButton
 import me.ash.reader.ui.component.base.RYScaffold
@@ -99,7 +100,7 @@ fun TipsAndSupportPage(
     val context = LocalContext.current
     val checkingUpdatesText = stringResource(R.string.checking_updates)
     val latestVersionText = stringResource(R.string.is_latest_version)
-    val githubUrl = stringResource(R.string.github_link)
+    val githubUrl = NetworkDataSource.REPOSITORY
     val telegramUrl = stringResource(R.string.telegram_link)
     val wikiUrl = stringResource(R.string.wiki_link)
     val view = LocalView.current
@@ -221,7 +222,7 @@ fun TipsAndSupportPage(
                             Image(
                                 modifier = Modifier.size(90.dp),
                                 painter = painterResource(R.drawable.ic_launcher_pure),
-                                contentDescription = stringResource(R.string.read_you),
+                                contentDescription = stringResource(R.string.inkread_brand),
                                 colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurface alwaysLight true),
                             )
                         }
@@ -238,7 +239,7 @@ fun TipsAndSupportPage(
                             }
                         ) {
                             Text(
-                                text = stringResource(R.string.read_you),
+                                text = stringResource(R.string.inkread_brand),
                                 style = MaterialTheme.typography.displaySmall
                             )
                         }

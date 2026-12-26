@@ -5,6 +5,8 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
@@ -12,27 +14,27 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.ModalBottomSheetValue
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material.icons.rounded.UnfoldLess
 import androidx.compose.material.icons.rounded.UnfoldMore
 import androidx.compose.material.rememberModalBottomSheetState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -65,26 +67,23 @@ import androidx.work.WorkInfo
 import kotlin.collections.set
 import kotlinx.coroutines.launch
 import me.ash.reader.R
+import me.ash.reader.domain.model.general.Filter
 import me.ash.reader.infrastructure.preference.LocalEInkMode
 import me.ash.reader.infrastructure.preference.LocalFeedsFilterBarPadding
 import me.ash.reader.infrastructure.preference.LocalFeedsFilterBarStyle
 import me.ash.reader.infrastructure.preference.LocalFeedsFilterBarTonalElevation
 import me.ash.reader.infrastructure.preference.LocalFeedsGroupListExpand
-import me.ash.reader.infrastructure.preference.LocalFeedsGroupListTonalElevation
 import me.ash.reader.infrastructure.preference.LocalFeedsTopBarTonalElevation
 import me.ash.reader.infrastructure.preference.LocalNewVersionNumber
 import me.ash.reader.infrastructure.preference.LocalSkipVersionNumber
 import me.ash.reader.ui.component.FilterBar
 import me.ash.reader.ui.component.base.FeedbackIconButton
 import me.ash.reader.ui.component.base.RYScaffold
-import me.ash.reader.ui.component.base.newspaperSwipeScroll
-import me.ash.reader.ui.component.scrollbar.drawVerticalScrollIndicator
 import me.ash.reader.ui.ext.collectAsStateValue
 import me.ash.reader.ui.ext.currentAccountId
 import me.ash.reader.ui.ext.findActivity
 import me.ash.reader.ui.ext.getCurrentVersion
 import me.ash.reader.ui.ext.surfaceColorAtElevation
-import me.ash.reader.ui.page.common.RouteName
 import me.ash.reader.ui.page.home.feeds.accounts.AccountsTab
 import me.ash.reader.ui.page.home.feeds.drawer.feed.FeedOptionDrawer
 import me.ash.reader.ui.page.home.feeds.drawer.feed.FeedOptionViewModel
@@ -98,7 +97,6 @@ import me.ash.reader.ui.page.settings.accounts.AccountViewModel
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun FeedsPage(
-    //    navController: NavHostController,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
     accountViewModel: AccountViewModel = hiltViewModel(),
@@ -160,16 +158,15 @@ fun FeedsPage(
     val owner = LocalLifecycleOwner.current
 
     var isSyncing by remember { mutableStateOf(false) }
-    val syncingScope = rememberCoroutineScope()
     val doSync: () -> Unit = {
         if (!isSyncing) {
             isSyncing = true
-            syncingScope.launch { feedsViewModel.sync() }
+            feedsViewModel.sync()
         }
     }
 
     DisposableEffect(owner) {
-        scope.launch {
+        val observer = scope.launch {
             owner.lifecycle.eventFlow.collect {
                 when (it) {
                     Lifecycle.Event.ON_RESUME,
@@ -183,14 +180,20 @@ fun FeedsPage(
                 }
             }
         }
-        feedsViewModel.syncWorkLiveData.observe(owner) { workInfoList ->
-            workInfoList.let {
-                isSyncing = it.any { workInfo -> workInfo.state == WorkInfo.State.RUNNING }
-            }
+        val syncObserver = androidx.lifecycle.Observer<List<WorkInfo>> { work ->
+            isSyncing = work.any { it.state == WorkInfo.State.RUNNING }
         }
-        onDispose { feedsViewModel.syncWorkLiveData.removeObservers(owner) }
+        feedsViewModel.syncWorkLiveData.observe(owner, syncObserver)
+        onDispose {
+            observer.cancel()
+            feedsViewModel.syncWorkLiveData.removeObserver(syncObserver)
+        }
     }
 
+    val allGroups = feedsViewModel.unfilteredFeeds.collectAsStateValue()
+    val empty = folderSections.isEmpty() && feedsUiState.account != null
+    val filteredOut = !filterState.filter.isAll() && allGroups.any { it.feeds.isNotEmpty() }
+    val canSubscribe = subscribeViewModel.rssService.get().addSubscription
     fun expandAllGroups() {
         groupWithFeedList.forEach { groupWithFeed -> groupsVisible[groupWithFeed.group.id] = true }
     }
@@ -208,7 +211,6 @@ fun FeedsPage(
     RYScaffold(
         reserveBottomBarSpace = true,
         topBarTonalElevation = topBarTonalElevation.value.dp,
-        //        containerTonalElevation = groupListTonalElevation.value.dp,
         topBar = {
             TopAppBar(
                 modifier =
@@ -225,7 +227,7 @@ fun FeedsPage(
                         interactionSource = remember { MutableInteractionSource() },
                     ),
                 title = {
-                    if (einkMode && isSyncing) {
+                    if (isSyncing) {
                         Text(stringResource(R.string.syncing), style = MaterialTheme.typography.labelLarge)
                     }
                 },
@@ -247,8 +249,16 @@ fun FeedsPage(
                                 interactionSource = remember { MutableInteractionSource() },
                                 onClick = navigateToSavedLibrary).padding(horizontal = 16.dp),
                         contentAlignment = Alignment.Center,
-                    ) { Text("Saved", style = MaterialTheme.typography.labelLarge) }
-                    if (subscribeViewModel.rssService.get().addSubscription) {
+                    ) { Text(stringResource(R.string.saved_stories), style = MaterialTheme.typography.labelLarge) }
+                    FeedbackIconButton(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = stringResource(R.string.refresh),
+                        isSound = !einkMode,
+                        isHaptic = !einkMode,
+                        enabled = !isSyncing && feedsUiState.account != null,
+                        onClick = doSync,
+                    )
+                    if (canSubscribe && (!empty || filteredOut)) {
                         FeedbackIconButton(
                             imageVector = Icons.Rounded.Add,
                             contentDescription = stringResource(R.string.subscribe),
@@ -270,6 +280,18 @@ fun FeedsPage(
         content = {
             FeedsRefreshContainer(einkMode = einkMode, isSyncing = isSyncing, onRefresh = doSync) {
                 Column(Modifier.fillMaxSize()) {
+                    if (empty) {
+                        EmptySubscriptions(
+                            title = feedsUiState.account?.name.orEmpty(),
+                            canSubscribe = canSubscribe,
+                            onSubscribe = { subscribeViewModel.showDrawer() },
+                            onAccounts = { accountTabVisible = true },
+                            onShowAll = if (filteredOut) ({
+                                feedsViewModel.changeFilter(filterState.copy(filter = Filter.All, group = null, feed = null))
+                            }) else null,
+                        )
+                        return@Column
+                    }
                     FolderEditionHeader(
                         title = feedsUiState.account?.name.orEmpty(),
                         folderCount = folderSections.size,
@@ -296,8 +318,8 @@ fun FeedsPage(
                             feedsViewModel.changeFilter(filterState.copy(group = null, feed = null))
                             navigationToFlow()
                         }
-                        FeedbackIconButton(
-                            modifier = Modifier.size(48.dp),
+                        if (folderSections.size > 1) FeedbackIconButton(
+                            modifier = Modifier.size(24.dp),
                             imageVector = if (hasGroupVisible) Icons.Rounded.UnfoldLess else Icons.Rounded.UnfoldMore,
                             contentDescription = stringResource(
                                 if (hasGroupVisible) R.string.unfold_less else R.string.unfold_more),
@@ -373,7 +395,7 @@ fun FeedsPage(
         onAccountSwitch = { accountViewModel.switchAccount(it) { accountTabVisible = false } },
         onClickSettings = {
             accountTabVisible = false
-            navigateToAccountDetail(currentAccountId!!)
+            currentAccountId?.let(navigateToAccountDetail)
         },
         onClickManage = {
             accountTabVisible = false
@@ -381,6 +403,41 @@ fun FeedsPage(
         },
         onDismissRequest = { accountTabVisible = false },
     )
+}
+
+@Composable
+internal fun EmptySubscriptions(
+    title: String,
+    canSubscribe: Boolean,
+    onSubscribe: () -> Unit,
+    onAccounts: () -> Unit,
+    onShowAll: (() -> Unit)?,
+) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+    ) {
+        Text(title, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+        Text(stringResource(if (onShowAll != null) R.string.feeds_empty_view else R.string.feeds_empty_account),
+            style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+        val target = Modifier.widthIn(max = 360.dp).fillMaxWidth().heightIn(min = 52.dp)
+        if (canSubscribe || onShowAll != null) {
+            Box(target.background(MaterialTheme.colorScheme.onSurface)
+                .clickable(role = Role.Button, onClick = onShowAll ?: onSubscribe).padding(12.dp),
+                contentAlignment = Alignment.Center) {
+                Text(stringResource(if (onShowAll != null) R.string.show_all_feeds else R.string.subscribe),
+                    color = MaterialTheme.colorScheme.surface,
+                    fontWeight = FontWeight.Bold)
+            }
+        }
+        Box(target.border(1.dp, MaterialTheme.colorScheme.onSurface)
+            .clickable(role = Role.Button, onClick = onAccounts).padding(12.dp),
+            contentAlignment = Alignment.Center) {
+            Text(stringResource(R.string.accounts))
+        }
+    }
 }
 
 /** E-ink uses a deliberate down-swipe at the top and static toolbar feedback, never a spinner. */

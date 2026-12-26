@@ -200,6 +200,9 @@ class EInkReaderAnnotationUiTest {
 
     private fun openSelection() {
         compose.onNodeWithTag("reader_controls_toggle").performClick()
+        awaitDisplayedControl("reader_more")
+        compose.onNodeWithTag("reader_select_text").assertDoesNotExist()
+        compose.onNodeWithTag("reader_more").performClick()
         awaitDisplayedControl("reader_select_text")
         compose.onNodeWithTag("reader_select_text").assertIsDisplayed().performClick()
         awaitDisplayedControl("reader_selection_done")
@@ -946,7 +949,7 @@ class EInkReaderAnnotationUiTest {
         startReader(fontSize = 32)
         compose.runOnIdle { automatic.value = true }
         compose.onNodeWithTag("reader_controls_toggle").performClick()
-        awaitDisplayedControl("reader_select_text")
+        awaitDisplayedControl("reader_more")
         settle()
         awaitAppliedReaderViewport()
         // The settled narrow/large-font first page may contain only metadata.

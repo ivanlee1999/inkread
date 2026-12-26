@@ -1,5 +1,3 @@
-// InkRead E-Ink Pagination Bar - v0.3.4
-// Supports article list and content reader pagination
 package me.ash.reader.ui.page.home.flow
 
 import androidx.compose.foundation.background
@@ -30,6 +28,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -155,29 +163,24 @@ fun EInkPaginationBar(
                     ) { Text("Aa", color = Color.Black, fontSize = 17.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.border(1.dp, Color.Black).padding(horizontal = 5.dp, vertical = 2.dp)) }
                 }
-                listOf(
-                    Triple("Source", "Article content source", onContentSource),
-                    Triple("Save", "Save to library", onSaveArticle),
-                    Triple("Saved", "Saved article actions", onLibraryActions),
-                ).forEach { (label, description, action) ->
-                    if (action != null) Box(
-                        modifier = Modifier.widthIn(min = 64.dp).heightIn(min = 48.dp)
-                            .testTag(when (label) { "Source" -> "reader_content_source"; "Save" -> "reader_save_article"; else -> "reader_library_actions" })
-                            .semantics { contentDescription = description }
+                val save = onSaveArticle ?: onLibraryActions
+                if (save != null) {
+                    val library = onSaveArticle == null
+                    Box(
+                        Modifier.widthIn(min = 56.dp).heightIn(min = 48.dp)
+                            .testTag(if (library) "reader_library_actions" else "reader_save_article")
+                            .semantics { contentDescription = if (library) "Saved article actions" else "Save to library" }
                             .clickable(interactionSource = remember { MutableInteractionSource() },
-                                indication = null, role = Role.Button, onClick = action),
+                                indication = null, role = Role.Button, onClick = save),
                         contentAlignment = Alignment.Center,
-                    ) { Text(label, color = Color.Black, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 8.dp)) }
+                    ) {
+                        Text(stringResource(if (library) R.string.saved_stories else R.string.reader_save_story),
+                            color = Color.Black, fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 4.dp))
+                    }
                 }
-                listOf("Select text" to onSelectText, "Annotations" to onAnnotationsClick).forEach { (label, action) ->
-                    if (action != null) Box(
-                        Modifier.widthIn(min = 96.dp).heightIn(min = 48.dp)
-                            .testTag(if (label == "Select text") "reader_select_text" else "reader_annotations_open")
-                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,
-                                role = Role.Button, onClick = action), contentAlignment = Alignment.Center,
-                    ) { Text(label, color = Color.Black, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 8.dp)) }
+                if (onContentSource != null || onSelectText != null || onAnnotationsClick != null) {
+                    ReaderMoreActions(onContentSource, onSelectText, onAnnotationsClick)
                 }
                 IconButton(onClick = { onNextArticle?.invoke() }, enabled = onNextArticle != null, modifier = Modifier.size(48.dp)) {
                     Text("⏭", color = tone(onNextArticle != null), fontSize = 18.sp,
@@ -212,4 +215,37 @@ fun EInkPaginationBar(
         Spacer(modifier = Modifier.height(4.dp))
     }
 }
-// Pipeline v2 — channel-aware notifications
+
+/** A static dialog leaves the measured page and the current reading position alone. */
+@Composable
+private fun ReaderMoreActions(onSource: (() -> Unit)?, onSelect: (() -> Unit)?, onNotes: (() -> Unit)?) {
+    var open by remember { mutableStateOf(false) }
+    IconButton(onClick = { open = true }, modifier = Modifier.size(48.dp).testTag("reader_more")) {
+        Icon(Icons.Rounded.MoreHoriz, stringResource(R.string.more), tint = Color.Black)
+    }
+    if (!open) return
+    Dialog(onDismissRequest = { open = false }) {
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect { window?.setWindowAnimations(0) }
+        Column(Modifier.widthIn(max = 360.dp).fillMaxWidth().background(Color.White)
+            .border(1.dp, Color.Black).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+            @Composable
+            fun item(label: Int, tag: String, action: (() -> Unit)?) {
+                if (action == null) return
+                Box(Modifier.fillMaxWidth().heightIn(min = 54.dp).testTag(tag)
+                    .clickable(interactionSource = remember { MutableInteractionSource() },
+                        indication = null, role = Role.Button) {
+                        open = false
+                        action()
+                    }.padding(vertical = 12.dp), contentAlignment = Alignment.CenterStart) {
+                    Text(stringResource(label), color = Color.Black, fontSize = 17.sp)
+                }
+            }
+            item(R.string.reader_choose_text, "reader_select_text", onSelect)
+            item(R.string.reader_show_annotations, "reader_annotations_open", onNotes)
+            item(R.string.reader_choose_source, "reader_content_source", onSource)
+            Divider(color = Color.Black)
+            item(R.string.close, "reader_more_close") {}
+        }
+    }
+}
