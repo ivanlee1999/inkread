@@ -22,7 +22,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -82,7 +81,7 @@ import org.json.JSONObject
 import org.json.JSONTokener
 import android.widget.Toast
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.platform.testTag
@@ -112,7 +111,6 @@ fun EInkPaginatedContent(
     author: String? = null,
     link: String? = null,
     publishedDate: Date,
-    contentPadding: PaddingValues = PaddingValues(),
     onImageClick: ((imgUrl: String, altText: String) -> Unit)? = null,
     onLinkClick: ((url: String) -> Unit)? = null,
     onPageChanged: ((currentPage: Int, totalPages: Int) -> Unit)? = null,
@@ -158,11 +156,14 @@ fun EInkPaginatedContent(
     // Saved storage uses a semantic body revision. Image-only file rewrites keep
     // that identity and refresh local resources without recreating the article DOM.
     val contentIdentity = readingContentRevision ?: content
+    // Feed articles can fill the window. Saved articles already consume their
+    // insets at the parent, so only the remaining safe area is reserved here.
+    val viewport = modifier.fillMaxSize().background(Color.White).safeDrawingPadding()
     val persistedFormatting = LocalReaderFormatting.current
     val loadError = LocalReaderFormattingLoadError.current
     val retry = LocalRetryReaderFormatting.current
     if (persistedFormatting == null) {
-        Column(modifier.fillMaxSize().background(Color.White), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(viewport, horizontalAlignment = Alignment.CenterHorizontally) {
             Text(if (loadError == null) "Loading reading format…" else "Reading format could not be loaded.")
             if (loadError != null) Text(stringResource(R.string.reader_try_again), modifier = Modifier.padding(16.dp).clickable(
                 interactionSource = remember { MutableInteractionSource() }, indication = null,
@@ -657,7 +658,7 @@ fun EInkPaginatedContent(
         }
     }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize().imePadding().background(Color.White)) {
+    BoxWithConstraints(modifier = viewport) {
         val panelHeight = minOf(maxHeight * .48f, 360.dp)
         Column(modifier = Modifier.fillMaxSize()) {
             // Keep the last successful snapshot and article visible if a later read fails.

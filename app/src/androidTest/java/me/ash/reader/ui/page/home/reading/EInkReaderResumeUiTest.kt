@@ -158,6 +158,26 @@ class EInkReaderResumeUiTest {
         assertEquals(expected, JSONObject(requireNotNull(anchorAtExit.get())).getJSONObject("anchor").toString())
     }
 
+    @Test fun feedReaderKeepsHeadlinesAndControlsClearOfSystemBars() {
+        assumeTrue(phase == null)
+        instrumentation.runOnMainSync { compose.activity.enableEdgeToEdge() }
+        startReader()
+        awaitReady()
+        val safe = safeScreenBounds()
+        val article = webViewBounds()
+        assertInsideSafeBounds("feed article", article, safe)
+        assertEquals("Exactly one top inset", safe.top, article.top, 1f)
+        val density = context.resources.displayMetrics.density
+        assertEquals("Only the progress line below the viewport", safe.bottom - 3 * density, article.bottom, 1f)
+        compose.onNodeWithTag("reader_controls_toggle").performClick()
+        compose.waitUntil(5_000) {
+            runCatching { compose.onNodeWithTag("reader_save_article").assertIsDisplayed() }.isSuccess
+        }
+        val controls = nodeScreenBounds("reader_secondary_controls")
+        assertInsideSafeBounds("feed toolbar", controls, safe)
+        assertEquals("No double bottom inset", safe.bottom - 4 * density, controls.bottom, 1f)
+    }
+
     @Test fun savedReaderZeroMarginsStayInsideSystemBarsWithoutDoubleToolbarInsets() {
         assumeTrue(phase == null)
         instrumentation.runOnMainSync { compose.activity.enableEdgeToEdge() }
