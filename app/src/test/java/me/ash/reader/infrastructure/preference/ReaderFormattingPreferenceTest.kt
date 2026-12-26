@@ -60,9 +60,9 @@ class ReaderFormattingPreferenceTest {
         assertEquals(EInkFontSizePreference.default, ReaderFormatting.Default.fontSize)
         assertEquals(EInkEnglishFontPreference.values, ReaderFormatting.EnglishFontRange.toList())
         assertEquals(EInkChineseFontPreference.values, ReaderFormatting.ChineseFontRange.toList())
-        assertEquals(ReadingTextLineHeightPreference.default, ReaderFormatting.Default.lineHeight)
+        assertEquals(1.4f, ReaderFormatting.Default.lineHeight)
         assertEquals(ReadingTextHorizontalPaddingPreference.default, ReaderFormatting.Default.marginLeft)
-        assertEquals(ReadingTextLetterSpacingPreference.default, ReaderFormatting.Default.letterSpacing)
+        assertEquals(.2f, ReaderFormatting.Default.letterSpacing)
         assertEquals(EInkWordSpacingPreference.default, ReaderFormatting.Default.wordSpacing)
     }
 
@@ -77,7 +77,7 @@ class ReaderFormattingPreferenceTest {
             marginLeft = 12, marginRight = 40, marginTop = 18, marginBottom = 30,
             textDarkness = 0.7f, textWeight = 600, letterSpacing = 1.25f, wordSpacing = 0.35f,
             paragraphGap = 1.8f, paragraphIndent = 2f, alignment = ReaderTextAlignment.Justify,
-            imageContrast = 1.5f, imageGrayscale = true,
+            imageContrast = 1.5f, imageGrayscale = true, bookWidth = true,
         )
         assertEquals(format, store.saveReaderFormatting(format))
         assertEquals(1, store.updateCalls)
@@ -147,7 +147,7 @@ class ReaderFormattingPreferenceTest {
         assertEquals(invalid.clamped(), saved)
         assertEquals(saved, ReaderFormattingPreference.fromPreferences(store.current))
         assertEquals(48, store.current[intPreferencesKey(DataStoreKey.einkFontSize)])
-        assertEquals(1f, store.current[floatPreferencesKey(DataStoreKey.readingTextLineHeight)])
+        assertEquals(ReaderFormatting.Default.lineHeight, store.current[floatPreferencesKey(DataStoreKey.readingTextLineHeight)])
         assertFalse(store.current.asMap().values.any { it is Float && !it.isFinite() })
     }
 

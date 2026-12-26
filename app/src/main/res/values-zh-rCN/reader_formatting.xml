@@ -6,6 +6,18 @@
     <string name="reader_formatting_layout">布局</string>
     <string name="reader_formatting_fonts">字体</string>
     <string name="reader_formatting_reset">重置</string>
+    <string name="reader_spacing_compact">紧凑</string>
+    <string name="reader_spacing_comfort">舒适</string>
+    <string name="reader_spacing_open">宽松</string>
+    <string name="reader_width_screen">全宽</string>
+    <string name="reader_width_book">书页宽度</string>
+    <string name="reader_open_failed">无法打开这篇文章。</string>
+    <string name="reader_loading_slow">正在排版…</string>
+    <string name="reader_try_again">重试</string>
+    <string name="reader_previous_article">上一篇</string>
+    <string name="reader_smaller_text">缩小字号</string>
+    <string name="reader_larger_text">放大字号</string>
+    <string name="reader_article_position">第 %1$d 篇，共 %2$d 篇</string>
     <string name="reader_formatting_line_height">行高</string>
     <string name="reader_formatting_darkness">文字深浅</string>
     <string name="reader_formatting_darkness_hint" formatted="false">仅调整文字颜色。100% 为纯黑，不改变屏幕对比度。</string>
@@ -47,4 +59,5 @@
     <string name="reader_formatting_saving">保存中…</string>
     <string name="reader_formatting_label_unit">%1$s (%2$s)</string>
     <string name="reader_formatting_line_height_hint">实际行高会根据字体保持最低安全间距，避免文字重叠并确保选字准确。您选择的数值仍会保存。</string>
+    <string name="reader_setup_failed">无法保存设置。请检查设备存储空间后重试。</string>
 </resources>

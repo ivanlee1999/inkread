@@ -270,27 +270,26 @@ class EInkPageNavigationControllerTest {
     }
 
     @Test
-    fun `forceReady sets totalPages to 1 if still 0 and flushes pending`() {
+    fun `an unmeasured document never turns queued keys into article changes`() {
+        hasNext = true
         controller.handleNavigation(VolumeKeyEvent.NEXT)
-
-        controller.forceReady()
-
-        assertTrue(controller.isReady)
-        assertEquals(1, controller.totalPages)
-        // The queued NEXT should trigger boundary (only 1 page, already at page 0->last)
-        // Actually with 1 page, NEXT at page 0 with totalPages=1 means currentPage(0) < totalPages-1(0) is false
-        // so it should trigger next article or boundary
+        assertFalse(controller.onPaginationReady(0))
+        assertFalse(controller.isReady)
+        assertFalse(nextArticleCalled)
+        assertTrue(boundaries.isEmpty())
+        assertTrue(controller.onPaginationReady(10))
+        assertEquals(listOf(1), pagesApplied)
+        assertEquals(1, controller.currentPage)
+        assertFalse(nextArticleCalled)
     }
 
     @Test
-    fun `forceReady is idempotent - does not double flush`() {
+    fun `a retry discards old keys and a late ready callback cannot replay them`() {
         controller.handleNavigation(VolumeKeyEvent.NEXT)
-
-        controller.forceReady()
-        val boundariesAfterFirst = boundaries.size
-
-        controller.forceReady()
-        assertEquals(boundariesAfterFirst, boundaries.size) // no additional effects
+        controller.onContentReset()
+        controller.onPaginationReady(4)
+        assertTrue(pagesApplied.isEmpty())
+        assertEquals(0, controller.currentPage)
     }
 
     @Test

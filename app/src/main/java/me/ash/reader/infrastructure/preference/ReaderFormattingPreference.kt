@@ -9,7 +9,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import me.ash.reader.ui.ext.DataStoreKey
 
-/** Existing font/spacing keys remain authoritative; only the independent CJK size adds a key. */
+/** Existing font/spacing keys remain authoritative; book width is independent of saved margins. */
 object ReaderFormattingPreference {
     private val fontSize = intPreferencesKey(DataStoreKey.einkFontSize)
     private val chineseFontSize = intPreferencesKey(DataStoreKey.einkChineseFontSize)
@@ -20,6 +20,7 @@ object ReaderFormattingPreference {
     private val wordSpacing = floatPreferencesKey(DataStoreKey.einkWordSpacing)
     private val alignment = intPreferencesKey(DataStoreKey.readingTextAlign)
     private val legacyPadding = intPreferencesKey(DataStoreKey.readingTextHorizontalPadding)
+    private val bookWidth = booleanPreferencesKey("einkBookWidth")
     private val marginLeft = intPreferencesKey(DataStoreKey.einkMarginLeft)
     private val marginRight = intPreferencesKey(DataStoreKey.einkMarginRight)
     private val marginTop = intPreferencesKey(DataStoreKey.einkMarginTop)
@@ -41,6 +42,7 @@ object ReaderFormattingPreference {
             englishFont = preferences[englishFont] ?: defaults.englishFont,
             chineseFont = preferences[chineseFont] ?: defaults.chineseFont,
             lineHeight = preferences[lineHeight] ?: defaults.lineHeight,
+            bookWidth = preferences[bookWidth] ?: defaults.bookWidth,
             marginLeft = preferences[marginLeft] ?: padding,
             marginRight = preferences[marginRight] ?: padding,
             marginTop = preferences[marginTop] ?: padding,
@@ -68,6 +70,7 @@ object ReaderFormattingPreference {
         preferences[letterSpacing] = format.letterSpacing
         preferences[wordSpacing] = format.wordSpacing
         preferences[alignment] = format.alignment.persistedValue
+        preferences[bookWidth] = format.bookWidth
         preferences[marginLeft] = format.marginLeft
         preferences[marginRight] = format.marginRight
         preferences[marginTop] = format.marginTop

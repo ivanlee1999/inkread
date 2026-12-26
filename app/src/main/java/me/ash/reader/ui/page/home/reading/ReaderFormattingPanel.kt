@@ -194,6 +194,22 @@ private fun TextControls(draft: ReaderFormatting, onChange: (ReaderFormatting) -
             }
         }
         item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for ((label, leading, gap) in listOf(
+                    Triple(R.string.reader_spacing_compact, 1.15f, .5f),
+                    Triple(R.string.reader_spacing_comfort, 1.4f, .8f),
+                    Triple(R.string.reader_spacing_open, 1.7f, 1f),
+                )) {
+                    FormattingButton(
+                        label = stringResource(label),
+                        modifier = Modifier.weight(1f),
+                        isSelected = draft.lineHeight == leading && draft.paragraphGap == gap,
+                        onClick = { onChange(draft.copy(lineHeight = leading, paragraphGap = gap)) },
+                    )
+                }
+            }
+        }
+        item {
             NumberControl("text_darkness", stringResource(R.string.reader_formatting_darkness), draft.textDarkness * 100f,
                 ReaderFormatting.TextDarknessRange.start * 100f..ReaderFormatting.TextDarknessRange.endInclusive * 100f,
                 5f, 0, "%", stringResource(R.string.reader_formatting_darkness_hint)) {
@@ -251,6 +267,16 @@ private fun LayoutControls(draft: ReaderFormatting, onChange: (ReaderFormatting)
         modifier = Modifier.fillMaxSize().testTag("reader_formatting_layout_controls"),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        item {
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FormattingButton(stringResource(R.string.reader_width_screen),
+                    modifier = Modifier.weight(1f).testTag("reader_width_screen"),
+                    isSelected = !draft.bookWidth, onClick = { onChange(draft.copy(bookWidth = false)) })
+                FormattingButton(stringResource(R.string.reader_width_book),
+                    modifier = Modifier.weight(1f).testTag("reader_width_book"),
+                    isSelected = draft.bookWidth, onClick = { onChange(draft.copy(bookWidth = true)) })
+            }
+        }
         item {
             NumberControl("margin_left", stringResource(R.string.reader_formatting_margin_left), draft.marginLeft.toFloat(),
                 ReaderFormatting.MarginRange.asFloatRange(), 2f, 0, "px") {

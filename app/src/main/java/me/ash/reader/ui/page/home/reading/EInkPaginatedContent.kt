@@ -3,6 +3,8 @@ package me.ash.reader.ui.page.home.reading
 import android.annotation.SuppressLint
 import android.os.Handler
 import android.util.Log
+import androidx.compose.ui.res.stringResource
+import me.ash.reader.R
 import android.os.Looper
 import android.view.ActionMode
 import android.view.Menu
@@ -67,7 +69,7 @@ import me.ash.reader.infrastructure.preference.EInkFontSizePreference
 import me.ash.reader.ui.page.home.flow.EInkPaginationBar
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.progressSemantics
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -162,7 +164,7 @@ fun EInkPaginatedContent(
     if (persistedFormatting == null) {
         Column(modifier.fillMaxSize().background(Color.White), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(if (loadError == null) "Loading reading format…" else "Reading format could not be loaded.")
-            if (loadError != null) Text("Retry", modifier = Modifier.padding(16.dp).clickable(
+            if (loadError != null) Text(stringResource(R.string.reader_try_again), modifier = Modifier.padding(16.dp).clickable(
                 interactionSource = remember { MutableInteractionSource() }, indication = null,
             ) { retry() })
         }
@@ -243,7 +245,8 @@ fun EInkPaginatedContent(
     var totalPages by rememberSaveable { mutableIntStateOf(0) }
 
     // Formatting is deliberately not part of document identity: only article changes reload HTML.
-    val documentGeneration = remember(articleId, link, contentIdentity, title, feedName, author, publishedDate, dateLabel) {
+    var reloadAttempt by remember(articleId, contentIdentity) { mutableStateOf(0) }
+    val documentGeneration = remember(reloadAttempt, articleId, link, contentIdentity, title, feedName, author, publishedDate, dateLabel) {
         UUID.randomUUID().toString()
     }
     val currentGeneration = rememberUpdatedState(documentGeneration)
@@ -338,15 +341,22 @@ fun EInkPaginatedContent(
         listOfNotNull(englishFontFile, chineseFontFile).map { EInkFontResource(it) }
     }
     val activeFontResources = remember { AtomicReference<List<EInkFontResource>>(emptyList()) }
+    var documentFailed by remember(documentGeneration) { mutableStateOf(false) }
     val articleHtmlDocument by produceState<EInkArticleHtmlDocument?>(null, documentGeneration) {
         // Complete file creation even if navigation cancels this producer, then clean up.
-        val document = withContext(Dispatchers.IO + NonCancellable) {
-            buildArticleHtmlDocument(context.cacheDir, content, formattingPayload,
-                title, feedName, author, publishedDate, documentGeneration,
-                context.assets.open("eink-script-fonts.js").bufferedReader().use { it.readText() } + "\n" +
-                    context.assets.open("eink-formatting.js").bufferedReader().use { it.readText() },
-                articleId, readingContentRevision, initialReadingAnchor, dateLabel,
-                context.assets.open("eink-annotations.js").bufferedReader().use { it.readText() })
+        val document = try {
+            withContext(Dispatchers.IO + NonCancellable) {
+                buildArticleHtmlDocument(context.cacheDir, content, formattingPayload,
+                    title, feedName, author, publishedDate, documentGeneration,
+                    context.assets.open("eink-script-fonts.js").bufferedReader().use { it.readText() } + "\n" +
+                        context.assets.open("eink-formatting.js").bufferedReader().use { it.readText() },
+                    articleId, readingContentRevision, initialReadingAnchor, dateLabel,
+                    context.assets.open("eink-annotations.js").bufferedReader().use { it.readText() })
+            }
+        } catch (_: java.io.IOException) {
+            ensureActive()
+            documentFailed = true
+            return@produceState
         }
         try {
             ensureActive()
@@ -380,16 +390,13 @@ fun EInkPaginatedContent(
         totalPages = 0
     }
 
-    // Safety net: if JS never calls onInitialPaginationReady (WebView failure,
-    // JS error, etc.), force the flag so the user can at least swipe away.
-    LaunchedEffect(documentGeneration) {
-        delay(5000L)
-        if (!isInitialPaginationReady) {
-            Log.w("InkRead", "isInitialPaginationReady timeout — forcing true (totalPages=$totalPages)")
-            isInitialPaginationReady = true
-            navController.forceReady()
-            totalPages = navController.totalPages
-            currentPage = navController.currentPage
+    // A timeout can offer recovery, but it tells us nothing about the page count.
+    // Only the live document's bridge may release queued hardware key presses.
+    var slowDocument by remember(documentGeneration) { mutableStateOf(false) }
+    LaunchedEffect(documentGeneration, isInitialPaginationReady, documentFailed) {
+        if (!isInitialPaginationReady && !documentFailed) {
+            delay(5000L)
+            slowDocument = true
         }
     }
 
@@ -660,7 +667,7 @@ fun EInkPaginatedContent(
                     Text("Reading format could not be refreshed.", modifier = Modifier.weight(1f), color = Color.Black)
                     Box(Modifier.size(64.dp, 48.dp).testTag("reader_formatting_retry").clickable(
                         interactionSource = remember { MutableInteractionSource() }, indication = null,
-                    ) { retry() }, contentAlignment = Alignment.Center) { Text("Retry", color = Color.Black) }
+                    ) { retry() }, contentAlignment = Alignment.Center) { Text(stringResource(R.string.reader_try_again), color = Color.Black) }
                 }
             }
             Box(
@@ -668,15 +675,6 @@ fun EInkPaginatedContent(
                     .weight(1f)
                     .fillMaxWidth(),
             ) {
-                // White placeholder shown while WebView pagination is not yet ready
-                if (!isInitialPaginationReady) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color.White),
-                    )
-                }
-
                 AndroidView(
                     factory = { ctx ->
                         EInkAnnotationWebView(ctx).apply {
@@ -952,6 +950,22 @@ fun EInkPaginatedContent(
                         },
                 )
 
+                if (!isInitialPaginationReady && (slowDocument || documentFailed)) {
+                    Column(Modifier.align(Alignment.Center).padding(12.dp).testTag("reader_load_recovery"),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(stringResource(if (documentFailed) R.string.reader_open_failed else R.string.reader_loading_slow),
+                            fontSize = 16.sp, color = Color.Black)
+                        Row {
+                            if (onBack != null) Text(stringResource(R.string.back), color = Color.Black,
+                                modifier = Modifier.clickable(role = Role.Button) { onBack() }.padding(16.dp))
+                            Text(stringResource(R.string.reader_try_again), color = Color.White,
+                                modifier = Modifier.background(Color.Black).clickable(role = Role.Button) {
+                                    reloadAttempt++
+                                }.padding(16.dp))
+                        }
+                    }
+                }
+
                 if (editingFormatting) {
                     Box(Modifier.fillMaxSize().clickable(
                         interactionSource = remember { MutableInteractionSource() }, indication = null,
@@ -967,8 +981,9 @@ fun EInkPaginatedContent(
                 ) {
                     Text(
                         text = showBoundaryText ?: "",
+                        modifier = Modifier.background(Color.Black).padding(horizontal = 20.dp, vertical = 12.dp),
                         fontSize = 16.sp,
-                        color = Color.Black,
+                        color = Color.White,
                     )
                 }
 
@@ -993,19 +1008,18 @@ fun EInkPaginatedContent(
             val progress = if (totalPages > 0) ((currentPage + 1) * 100 / totalPages) else 0
 
             // Thin progress bar — visible at the bottom only after pagination is ready
-            if (totalPages > 0) {
-                LinearProgressIndicator(
-                    progress = { progress / 100f },
-                    modifier = Modifier.fillMaxWidth().height(3.dp),
-                    color = Color.Black,
-                    trackColor = Color(0xFFE0E0E0),
-                )
+            if (isInitialPaginationReady && totalPages > 0) {
+                val fraction = ((currentPage + 1f) / totalPages).coerceIn(0f, 1f)
+                Box(Modifier.fillMaxWidth().height(3.dp).progressSemantics(fraction)
+                    .background(Color(0xFFD4D4D4))) {
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(Color.Black))
+                }
             }
 
             // Full bottom bar — shown and dismissed explicitly by the reader
             // Also hidden when pagination is not yet ready (totalPages == 0)
             AnimatedVisibility(
-                visible = bottomBarVisible && totalPages > 0 && !editingFormatting && !annotationEditing,
+                visible = isInitialPaginationReady && bottomBarVisible && totalPages > 0 && !editingFormatting && !annotationEditing,
                 enter = androidx.compose.animation.EnterTransition.None,
                 exit = androidx.compose.animation.ExitTransition.None,
             ) {
@@ -1475,9 +1489,14 @@ private fun buildArticleHtmlDocument(
     val outputDir = File(cacheDir, "eink-articles").apply { mkdirs() }
     deleteStaleArticleHtmlFiles(outputDir)
     val outputFile = File.createTempFile("article-", ".html", outputDir)
-    outputFile.bufferedWriter(Charsets.UTF_8).use { writer ->
-        writeArticleHtml(writer, content, formattingPayload, title, feedName, author,
-            publishedDate, generation, runtimeScript, itemId, readingContentRevision, initialReadingAnchor, dateLabel, annotationsScript)
+    try {
+        outputFile.bufferedWriter(Charsets.UTF_8).use { writer ->
+            writeArticleHtml(writer, content, formattingPayload, title, feedName, author,
+                publishedDate, generation, runtimeScript, itemId, readingContentRevision, initialReadingAnchor, dateLabel, annotationsScript)
+        }
+    } catch (failure: Throwable) {
+        outputFile.delete()
+        throw failure
     }
     return EInkArticleHtmlDocument(file = outputFile, cacheKey = generation)
 }

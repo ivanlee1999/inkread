@@ -24,6 +24,7 @@ internal object EInkReaderFormatting {
         val safe = value.clamped()
         return """{
             "fontSize":${safe.fontSize},"chineseFontSize":${safe.chineseFontSize},"lineHeight":${safe.lineHeight},
+            "bookWidth":${safe.bookWidth},
             "marginLeft":${safe.marginLeft},"marginRight":${safe.marginRight},
             "marginTop":${safe.marginTop},"marginBottom":${safe.marginBottom},
             "letterSpacing":${safe.letterSpacing},"wordSpacing":${safe.wordSpacing},
@@ -88,12 +89,39 @@ internal object EInkReaderFormatting {
         #eink-content pre, #eink-content code, #eink-content pre *, #eink-content code * { font-family: monospace !important; }
         #eink-content math, #eink-content math * { font-family: math, 'STIX Two Math', serif !important; }
         #eink-content code { max-width: 100%; word-wrap: break-word; overflow-wrap: break-word; }
-        #eink-content table { display: block; max-width: 100% !important; width: 100% !important; overflow-x: auto; table-layout: fixed; break-inside: avoid; }
-        #eink-content td, #eink-content th { overflow-wrap: anywhere; word-break: break-word; max-width: 100%; }
+        #eink-content table {
+            width: 100% !important; min-width: 0 !important; max-width: 100% !important;
+            border-collapse: collapse; table-layout: fixed; break-inside: auto !important;
+            margin: .8em 0; line-height: 1.35;
+        }
+        #eink-content tr { break-inside: avoid-column; }
+        #eink-content col, #eink-content th, #eink-content td, #eink-content td *, #eink-content th * {
+            width: auto !important; min-width: 0 !important; max-width: 100% !important;
+            white-space: normal !important; overflow-wrap: anywhere !important;
+        }
+        #eink-content td, #eink-content th {
+            padding: .32em .24em; text-align: start; vertical-align: top; border-bottom: 1px solid #777;
+        }
+        #eink-content th { font-weight: bold; border-bottom: 2px solid currentColor; }
+        @media (max-width: 560px) {
+            #eink-content table[data-reader-wide], #eink-content table[data-reader-wide] > :is(thead,tbody,tfoot),
+            #eink-content table[data-reader-wide] > :is(thead,tbody,tfoot) > tr,
+            #eink-content table[data-reader-wide] > :is(thead,tbody,tfoot) > tr > :is(th,td) { display: block; }
+            #eink-content table[data-reader-wide] tr { border-bottom: 2px solid currentColor; padding-block: .3em; }
+            #eink-content table[data-reader-wide] :is(th,td) { border: 0; padding: .1em 0; }
+            #eink-content table[data-reader-wide] > :is(thead,tbody,tfoot) > tr[data-reader-heading] { display: none; }
+            #eink-content table[data-reader-wide] td[data-reader-label]::before {
+                content: attr(data-reader-label); font-weight: bold; display: inline-block;
+                min-width: 33%; margin-inline-end: .4em;
+            }
+        }
+        #eink-content blockquote { margin-inline: .3em 0; padding-inline-start: .85em; border-inline-start: 3px solid currentColor; }
+        #eink-content :is(ul,ol) { padding-inline-start: 1.5em; }
+        #eink-content :is(h1,h2,h3,h4,h5,h6) { line-height: 1.25; text-wrap: balance; overflow-wrap: anywhere; }
         #eink-content svg, #eink-content canvas { max-width: 100% !important; height: auto !important; }
         #eink-content iframe, #eink-content video, #eink-content embed, #eink-content object { max-width: 100% !important; break-inside: avoid; }
-        #eink-content .eink-metadata { margin-bottom: 1.4em; break-inside: avoid-column; }
-        #eink-content .eink-metadata h1 { font-size: 1.3em; line-height: 1.3; margin: 0 0 0.4em 0; }
-        #eink-content .eink-meta { font-size: 0.82em; margin: 0; text-indent: 0; }
+        #eink-content .eink-metadata { margin-bottom: 1em; padding-bottom: .7em; border-bottom: 1px solid currentColor; break-inside: avoid-column; }
+        #eink-content .eink-metadata h1 { font-size: 1.5em; line-height: 1.18; letter-spacing: normal; text-align: start; margin: 0 0 0.4em 0; }
+        #eink-content .eink-meta { font-size: .86em; line-height: 1.35; letter-spacing: normal; text-align: start; margin: 0; text-indent: 0; }
     """.trimIndent()
 }

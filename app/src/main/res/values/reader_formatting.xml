@@ -6,6 +6,18 @@
     <string name="reader_formatting_layout">Layout</string>
     <string name="reader_formatting_fonts">Fonts</string>
     <string name="reader_formatting_reset">Reset</string>
+    <string name="reader_spacing_compact">Compact</string>
+    <string name="reader_spacing_comfort">Comfort</string>
+    <string name="reader_width_screen">Full width</string>
+    <string name="reader_width_book">Book width</string>
+    <string name="reader_spacing_open">Open</string>
+    <string name="reader_open_failed">Couldn’t open this article.</string>
+    <string name="reader_loading_slow">Still laying out this article…</string>
+    <string name="reader_try_again">Retry</string>
+    <string name="reader_previous_article">Previous article</string>
+    <string name="reader_smaller_text">Smaller text</string>
+    <string name="reader_larger_text">Larger text</string>
+    <string name="reader_article_position">Article %1$d of %2$d</string>
     <string name="reader_formatting_line_height">Line height</string>
     <string name="reader_formatting_darkness">Text darkness</string>
     <string name="reader_formatting_darkness_hint" formatted="false">Text color only. 100% is black; this is not a screen contrast setting.</string>
@@ -47,4 +59,5 @@
     <string name="reader_formatting_saving">Saving…</string>
     <string name="reader_formatting_label_unit">%1$s (%2$s)</string>
     <string name="reader_formatting_line_height_hint">A font-based minimum prevents overlap and keeps text selection accurate. Your chosen value is preserved.</string>
+    <string name="reader_setup_failed">Couldn’t save your choice. Check device storage and try again.</string>
 </resources>

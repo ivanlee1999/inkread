@@ -6,17 +6,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReaderFormattingTest {
-    @Test fun defaultsMatchReleasedReaderAppearance() {
+    @Test fun defaultsUseComfortableSpacingForMixedScriptReading() {
         val value = ReaderFormatting.Default
         assertEquals(18, value.fontSize)
         assertEquals(18, value.chineseFontSize)
-        assertEquals(1f, value.lineHeight)
-        assertEquals(0.5f, value.letterSpacing)
+        assertEquals(1.4f, value.lineHeight)
+        assertEquals(0.2f, value.letterSpacing)
         assertEquals(0f, value.wordSpacing)
         assertEquals(listOf(24, 24, 24, 24), listOf(value.marginLeft, value.marginRight, value.marginTop, value.marginBottom))
         assertEquals(400, value.textWeight)
         assertEquals(1f, value.textDarkness)
-        assertEquals(1f, value.paragraphGap)
+        assertEquals(0.8f, value.paragraphGap)
         assertEquals(0f, value.paragraphIndent)
         assertEquals(1f, value.imageContrast)
         assertEquals(false, value.imageGrayscale)

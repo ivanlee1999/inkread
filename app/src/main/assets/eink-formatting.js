@@ -441,6 +441,13 @@ var _didFinishInitialPagination = false;
             left: settings.marginLeft * horizontalScale, right: settings.marginRight * horizontalScale,
             top: settings.marginTop * verticalScale, bottom: settings.marginBottom * verticalScale
         };
+        // Center a book-sized column only on wide windows. Keep the reader's
+        // chosen margins additive and the column pitch exactly one screen.
+        if (settings.bookWidth) {
+            var extra = Math.max(0, (_vw - 39 * effectiveFontSize - 48) / 2);
+            margins.left += extra;
+            margins.right += extra;
+        }
         var width = Math.max(1, _vw - margins.left - margins.right);
         var height = Math.max(1, vh - margins.top - margins.bottom);
         frame.style.left = margins.left + 'px';
@@ -633,6 +640,33 @@ var _didFinishInitialPagination = false;
         if (scriptFonts) lineMetrics = InkReadLineMetrics.create(frame, scriptFonts);
         document.addEventListener('selectionchange', onMetricSelectionChange);
         media = Array.prototype.slice.call(frame.querySelectorAll('img,svg,video,table'));
+        // Keep the original cells intact for selection, notes and resume anchors.
+        // Labels are generated content and never enter the DOM text stream.
+        media.forEach(function (table) {
+            if (table.tagName !== 'TABLE' || !table.rows || !table.rows.length) return;
+            var headers = table.rows[0].cells;
+            if (headers.length < 4 || headers.length > 32) return;
+            var labels = Array.prototype.map.call(headers, function (cell) {
+                return cell.tagName === 'TH' && cell.colSpan === 1 && cell.rowSpan === 1 &&
+                    cell.textContent.length <= 80 && !cell.querySelector('a,img,svg,button,input') ?
+                    cell.textContent.trim() : '';
+            });
+            if (!labels.every(Boolean) || table.rows.length < 2) return;
+            // Merged cells and row headings need their original grid to stay meaningful.
+            for (var row = 1; row < table.rows.length; row++) {
+                var cells = table.rows[row].cells;
+                if (cells.length !== labels.length || !Array.prototype.every.call(cells, function (cell) {
+                    return cell.tagName === 'TD' && cell.colSpan === 1 && cell.rowSpan === 1;
+                })) return;
+            }
+            table.setAttribute('data-reader-wide', '');
+            table.rows[0].setAttribute('data-reader-heading', '');
+            for (var r = 1; r < table.rows.length; r++) {
+                for (var c = 0; c < labels.length; c++) {
+                    table.rows[r].cells[c].setAttribute('data-reader-label', labels[c]);
+                }
+            }
+        });
         setStyle(settings);
         layoutViewport();
         frame.getBoundingClientRect(); // Start font loading before observing the readiness promise.

@@ -104,6 +104,55 @@ class EInkReaderUiTest {
         }
     }
 
+    @Test fun wideTablesFitTheReadingColumnAndKeepCellTextSelectable() {
+        val count = AtomicInteger()
+        val report = AtomicReference<String>()
+        val content = """
+            <p>The ridge is quiet at sunrise. By midday the breeze has reached the lake.</p>
+            <table style="width:1400px;min-width:1400px"><thead><tr>
+            <th>Trail</th><th>Length</th><th>Ascent</th><th>Time</th></tr></thead>
+            <tbody><tr><td style="width:800px;white-space:nowrap">North shore</td>
+            <td>4 km</td><td>120 m</td><td>70 min</td></tr>
+            <tr><td>South ridge</td><td>6 km</td><td>240 m</td><td>95 min</td></tr></tbody></table>
+            <p>Both routes start beside the old stone bridge.</p>
+            <table><tr><td>1</td><td>2</td><td>3</td><td>4</td></tr>
+            <tr><td colspan="4">Walking routes</td></tr></table>
+        """.trimIndent()
+        compose.setContent {
+            CompositionLocalProvider(LocalEInkMode provides EInkModePreference.ON,
+                LocalReaderFormatting provides ReaderFormatting.Default) {
+                AppTheme(useDarkTheme = false) {
+                    EInkPaginatedContent(content = content, title = "A walk around the lake",
+                        feedName = "Field Notes", author = "M. Chen", publishedDate = Date(1781366400000L),
+                        onPageChanged = { _, pages -> count.set(pages) })
+                }
+            }
+        }
+        compose.waitUntil(15_000) { count.get() > 0 }
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val activity = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).first()
+            findWebView(activity.window.decorView)!!.evaluateJavascript("""
+                (function() {
+                    var frame = document.getElementById('eink-content');
+                    var t = frame.querySelector('table');
+                    var cell = t.rows[1].cells[0];
+                    var stacked = matchMedia('(max-width: 560px)').matches;
+                    if (stacked && (getComputedStyle(cell).display !== 'block' ||
+                        !getComputedStyle(cell, '::before').content.includes('Trail'))) return false;
+                    if (frame.querySelectorAll('table')[1].hasAttribute('data-reader-wide')) return false;
+                    return cell.textContent === 'North shore' && cell.getAttribute('data-reader-label') === 'Trail' &&
+                        t.offsetWidth <= frame.clientWidth + 1 && t.scrollWidth <= t.clientWidth + 1 &&
+                        Array.from(t.querySelectorAll('td, th')).every(c => c.scrollWidth <= c.clientWidth + 1);
+                })()
+            """.trimIndent()) { report.set(it) }
+        }
+        compose.waitUntil(5_000) { report.get() != null }
+        assertEquals("Table must fit without a horizontal pan", "true", report.get())
+        NativePageDensityCapture.capture(compose, "reader-tables", "", recordDensity = false,
+            // A short table can finish above the middle third of a 10-inch screen.
+            contentBoundsOnScreen = { documentBodyBounds(start = .08f) }, beforeCaptureFrame = ::awaitDocumentFrame)
+    }
+
     @Test fun identicalArticlesCanNavigateRepeatedly() {
         val identity = mutableStateOf("article-0")
         val navigations = AtomicInteger()
@@ -174,7 +223,9 @@ class EInkReaderUiTest {
         assertTrue("The real WebView document must reach visual readiness before capture", ready.await(10, TimeUnit.SECONDS))
     }
 
-    private fun documentBodyBounds(): Rect {
+    private fun documentBodyBounds(): Rect = documentBodyBounds(start = .35f)
+
+    private fun documentBodyBounds(start: Float): Rect {
         var bounds: Rect? = null
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {
@@ -186,7 +237,7 @@ class EInkReaderUiTest {
             // This known long document fills the center of each captured page with body text.
             // Exclude the title, metadata, edge borders, controls, and all system bars: none may
             // conceal a white/unrendered HTML body. Native pixels, not DOM readiness, decide.
-            bounds = Rect(origin[0] + webView.width * .08f, origin[1] + webView.height * .35f,
+            bounds = Rect(origin[0] + webView.width * .08f, origin[1] + webView.height * start,
                 origin[0] + webView.width * .92f, origin[1] + webView.height * .85f)
         }
         return requireNotNull(bounds)

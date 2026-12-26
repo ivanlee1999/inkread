@@ -785,3 +785,27 @@ test('temporary metric typography cannot be overridden by competing author impor
     assert.equal(f.computed(f.block).fontSize,'48px');assert.equal(f.computed(f.block).lineHeight,'69px');
     assert.equal(f.html(),html);assert.equal(f.body.children.length,1);
 });
+
+test('a wide tablet centers the book column and keeps custom gutters and anchor intact', async () => {
+    const f = fixture();
+    await f.flush();
+    f.context.goToPage(4);
+    const anchor = f.anchor();
+    f.context.InkReadFormatting.apply({...defaults, bookWidth: true});
+    f.fireResize(1120, 880);
+    await f.flush();
+    assert.equal(parseFloat(f.frame.style.width), 18 * 39);
+    const m = f.context.InkReadFormatting.effectiveMargins();
+    assert.equal(m.left, m.right);
+    assert.equal(f.context._pageStride, 1120);
+    assert.deepEqual(f.anchor(), anchor);
+    f.context.InkReadFormatting.apply({...defaults, marginLeft: 32, marginRight: 18});
+    await f.flush();
+    assert.equal(parseFloat(f.frame.style.width), 1070);
+    f.fireResize(320, 600);
+    f.context.InkReadFormatting.apply(defaults);
+    await f.flush();
+    assert.equal(parseFloat(f.frame.style.width), 272);
+    assert.deepEqual(f.anchor(), anchor);
+    assertAnchorVisible(f);
+});

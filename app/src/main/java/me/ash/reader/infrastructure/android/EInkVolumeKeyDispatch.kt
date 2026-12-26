@@ -11,8 +11,8 @@ internal fun dispatchEInkVolumeKey(
 ): Boolean {
     if (!eInkEnabled || !VolumeKeyEventBus.hasActiveConsumer()) return false
     val direction = when (keyCode) {
-        KeyEvent.KEYCODE_VOLUME_DOWN -> VolumeKeyEvent.NEXT
-        KeyEvent.KEYCODE_VOLUME_UP -> VolumeKeyEvent.PREV
+        KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> VolumeKeyEvent.NEXT
+        KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_PAGE_UP -> VolumeKeyEvent.PREV
         // Mute and all unrelated hardware keys keep their system behavior.
         else -> return false
     }

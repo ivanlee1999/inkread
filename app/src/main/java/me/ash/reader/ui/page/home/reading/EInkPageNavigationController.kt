@@ -56,7 +56,7 @@ class EInkPageNavigationController(
      * queued navigation events.
      */
     fun onPaginationReady(pages: Int, restoredPage: Int = 0, appliedCommandId: Long = 0): Boolean {
-        if (appliedCommandId != lastIssuedCommandId) return false
+        if (pages <= 0 || appliedCommandId != lastIssuedCommandId) return false
         totalPages = maxOf(1, pages)
         currentPage = restoredPage.coerceIn(0, totalPages - 1)
         isReady = true
@@ -104,18 +104,6 @@ class EInkPageNavigationController(
         pendingQueue.clear()
         articleNavigationPending = false
         lastIssuedCommandId = 0
-    }
-
-    /**
-     * Force ready after timeout (safety net). Only acts if not already ready.
-     * Flushes pending events exactly once.
-     */
-    fun forceReady() {
-        if (!isReady) {
-            isReady = true
-            if (totalPages == 0) totalPages = 1
-            flushPending()
-        }
     }
 
     /**

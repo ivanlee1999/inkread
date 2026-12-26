@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -23,15 +26,12 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material3.Divider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -73,61 +73,54 @@ fun EInkPaginationBar(
     annotationStatus: String? = null,
     onUndoAutoHighlight: (() -> Unit)? = null,
 ) {
-    // Bottom bar: page controls, font size, article nav, progress
+    // Solid gray rather than translucent ink, so disabled actions survive dithering.
+    fun tone(enabled: Boolean) = if (enabled) Color.Black else Color(0xFF858585)
     Column(
         modifier = modifier
             .fillMaxWidth()
             .background(Color.White)
-            .drawBehind {
-                val strokeWidth = 1.dp.toPx()
-                drawLine(
-                    color = Color.Black,
-                    start = Offset(0f, strokeWidth / 2),
-                    end = Offset(size.width, strokeWidth / 2),
-                    strokeWidth = strokeWidth,
-                )
-            }
             .navigationBarsPadding(),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Divider(color = Color.Black, thickness = 1.dp)
-        if (progress != null) {
-            LinearProgressIndicator(
-                progress = { progress / 100f },
-                modifier = Modifier.fillMaxWidth().height(3.dp),
-                color = Color.Black,
-                trackColor = Color(0xFFE0E0E0),
-            )
-        }
+        // The reader retains its progress line as the top edge with controls open.
+        if (progress == null) Divider(color = Color.Black, thickness = 1.dp)
         Row(
-            modifier = Modifier.fillMaxWidth().height(52.dp),
+            modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onPrev, enabled = currentPage > 1, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.previous_page), tint = Color.Black)
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.previous_page), tint = tone(currentPage > 1))
             }
             Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = if (progress != null) "$currentPage / $totalPages ($progress%)" else "$currentPage / $totalPages",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontSize = 16.sp,
+                    textAlign = TextAlign.Center,
+                    fontWeight = FontWeight.SemiBold,
                     color = Color.Black,
                 )
                 if (totalArticles != null) {
-                    Text(stringResource(R.string.articles_count, totalArticles), fontSize = 11.sp, color = Color.Black)
+                    Text(stringResource(R.string.articles_count, totalArticles), fontSize = 13.sp, color = Color.Black)
                 } else if (currentArticleIndex != null && totalArticleCount != null) {
-                    Text("$currentArticleIndex/$totalArticleCount", fontSize = 11.sp, color = Color.Black)
+                    Text(stringResource(R.string.reader_article_position, currentArticleIndex, totalArticleCount), fontSize = 13.sp, color = Color.Black)
                 }
             }
             IconButton(onClick = onNext, enabled = currentPage < totalPages, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowForward, stringResource(R.string.next_page), tint = Color.Black)
+                Icon(Icons.AutoMirrored.Rounded.ArrowForward, stringResource(R.string.next_page), tint = tone(currentPage < totalPages))
             }
         }
         if (onContentSource != null || onBack != null || onPrevArticle != null || onNextArticle != null || canDecreaseFontSize || canIncreaseFontSize || onFormattingClick != null || onSaveArticle != null || onLibraryActions != null || onSelectText != null || onAnnotationsClick != null) {
+            val previousArticle = stringResource(R.string.reader_previous_article)
+            val nextArticle = stringResource(R.string.next_article)
+            val smallerText = stringResource(R.string.reader_smaller_text)
+            val largerText = stringResource(R.string.reader_larger_text)
+            val readingFormat = stringResource(R.string.reader_formatting_title)
             // Keep all 48dp targets intact in narrow split-screen windows.
             // Only this on-demand action row grows; reading space is never
             // reserved when controls are hidden.
+            Divider(color = Color(0xFF888888), thickness = 1.dp)
             FlowRow(
-                modifier = Modifier.fillMaxWidth().testTag("reader_secondary_controls"),
+                modifier = Modifier.widthIn(max = 760.dp).fillMaxWidth().testTag("reader_secondary_controls"),
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
                 if (onBack != null) {
@@ -136,19 +129,22 @@ fun EInkPaginationBar(
                     }
                 }
                 IconButton(onClick = { onPrevArticle?.invoke() }, enabled = onPrevArticle != null, modifier = Modifier.size(48.dp)) {
-                    Text("⏮", color = Color.Black)
+                    Text("⏮", color = tone(onPrevArticle != null), fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { contentDescription = previousArticle })
                 }
                 IconButton(onClick = onDecreaseFontSize, enabled = canDecreaseFontSize, modifier = Modifier.size(48.dp)) {
-                    Text("A↓", color = Color.Black)
+                    Text("A↓", color = tone(canDecreaseFontSize), fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { contentDescription = smallerText })
                 }
                 IconButton(onClick = onIncreaseFontSize, enabled = canIncreaseFontSize, modifier = Modifier.size(48.dp)) {
-                    Text("A↑", color = Color.Black)
+                    Text("A↑", color = tone(canIncreaseFontSize), fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { contentDescription = largerText })
                 }
                 if (onFormattingClick != null) {
                     Box(
-                        modifier = Modifier.size(48.dp)
+                        modifier = Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp)
                             .testTag("reader_formatting_open")
-                            .semantics { contentDescription = "Reading format" }
+                            .semantics { contentDescription = readingFormat }
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
@@ -156,7 +152,8 @@ fun EInkPaginationBar(
                                 onClick = onFormattingClick,
                             ),
                         contentAlignment = Alignment.Center,
-                    ) { Text("Aa", color = Color.Black, fontSize = 18.sp) }
+                    ) { Text("Aa", color = Color.Black, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.border(1.dp, Color.Black).padding(horizontal = 5.dp, vertical = 2.dp)) }
                 }
                 listOf(
                     Triple("Source", "Article content source", onContentSource),
@@ -164,24 +161,27 @@ fun EInkPaginationBar(
                     Triple("Saved", "Saved article actions", onLibraryActions),
                 ).forEach { (label, description, action) ->
                     if (action != null) Box(
-                        modifier = Modifier.size(64.dp, 48.dp)
+                        modifier = Modifier.widthIn(min = 64.dp).heightIn(min = 48.dp)
                             .testTag(when (label) { "Source" -> "reader_content_source"; "Save" -> "reader_save_article"; else -> "reader_library_actions" })
                             .semantics { contentDescription = description }
                             .clickable(interactionSource = remember { MutableInteractionSource() },
                                 indication = null, role = Role.Button, onClick = action),
                         contentAlignment = Alignment.Center,
-                    ) { Text(label, color = Color.Black) }
+                    ) { Text(label, color = Color.Black, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 8.dp)) }
                 }
                 listOf("Select text" to onSelectText, "Annotations" to onAnnotationsClick).forEach { (label, action) ->
                     if (action != null) Box(
-                        Modifier.size(104.dp, 48.dp)
+                        Modifier.widthIn(min = 96.dp).heightIn(min = 48.dp)
                             .testTag(if (label == "Select text") "reader_select_text" else "reader_annotations_open")
                             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,
                                 role = Role.Button, onClick = action), contentAlignment = Alignment.Center,
-                    ) { Text(label, color = Color.Black) }
+                    ) { Text(label, color = Color.Black, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 8.dp)) }
                 }
                 IconButton(onClick = { onNextArticle?.invoke() }, enabled = onNextArticle != null, modifier = Modifier.size(48.dp)) {
-                    Text("⏭", color = Color.Black)
+                    Text("⏭", color = tone(onNextArticle != null), fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { contentDescription = nextArticle })
                 }
             }
         }
@@ -203,7 +203,7 @@ fun EInkPaginationBar(
             }
             Text(
                 text = stringResource(R.string.last_sync_prefix, timeText),
-                fontSize = 11.sp,
+                fontSize = 13.sp,
                 color = Color.DarkGray,
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.Center,
