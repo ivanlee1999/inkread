@@ -47,7 +47,7 @@ class FeedArticleBodyRefresh @Inject constructor(
                 ?.let { original.accountId.spacerDollar(it) } != original.feedId) {
             throw IOException("The server returned a different feed article")
         }
-        val fetched = item.summary?.content ?: throw IOException("The server returned no feed body")
+        val fetched = item.feedBody() ?: throw IOException("The server returned no feed body")
         boundedFeedBodyBytes(fetched)
         if (fetched == original.rawDescription) {
             return@withContext outcome(original, FeedArticleRefreshStatus.UNCHANGED)

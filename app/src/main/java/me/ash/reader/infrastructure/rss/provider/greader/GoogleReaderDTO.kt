@@ -1,6 +1,9 @@
 package me.ash.reader.infrastructure.rss.provider.greader
 
+import com.google.gson.JsonElement
 import com.google.gson.annotations.SerializedName
+import me.ash.reader.infrastructure.rss.ArticleContentSelection
+import me.ash.reader.infrastructure.rss.usableFeedPart
 
 object GoogleReaderDTO {
 
@@ -177,7 +180,19 @@ object GoogleReaderDTO {
         val author: String? = null,
         val canonical: List<CanonicalItem>? = null,
         val alternate: List<CanonicalItem>? = null,
-    )
+        // Some servers return a full body in content.content and only a teaser in summary.
+        // An unknown content shape must not prevent the rest of the batch from syncing.
+        val content: JsonElement? = null,
+    ) {
+        fun feedBody(): String? {
+            val summaryHtml = summary?.content
+            val body = content?.let { if (it.isJsonObject) it.asJsonObject.get("content") else it }
+                ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
+            if (body.isNullOrBlank() || body == summaryHtml) return summaryHtml
+            if (summaryHtml.isNullOrBlank()) return body.usableFeedPart()
+            return ArticleContentSelection.select(summaryHtml, body).html ?: summaryHtml
+        }
+    }
 
     data class Summary(
         val content: String? = null,

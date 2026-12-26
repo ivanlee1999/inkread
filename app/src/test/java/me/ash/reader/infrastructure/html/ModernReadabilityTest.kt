@@ -57,6 +57,17 @@ class ModernReadabilityTest {
         assertEquals("https://example.org/assets/photos/", result.baseUri)
     }
 
+    @Test fun responsiveOnlyImageKeepsCaptionAndSignedUrlWithoutNavigationOrTemplates() {
+        val result = extract(page("<nav>Navigation words</nav><p>$paragraph</p>" +
+            "<div role='toolbar'>Share everywhere</div><template>Device-only links</template>" +
+            "<figure><img data-lazy-srcset='../photo?id=2,3&amp;x=1 640w, /large 1280w'>" +
+            "<figcaption>Trail in snow</figcaption></figure><p>$paragraph</p>", "<base href='/images/set/'>"))
+        val body = Jsoup.parseBodyFragment(result.content)
+        assertEquals("https://example.org/images/photo?id=2,3&x=1", body.selectFirst("img")!!.attr("src"))
+        assertTrue(body.text().contains("Trail in snow"))
+        listOf("Share everywhere", "Navigation words", "Device-only links").forEach { assertFalse(body.text().contains(it)) }
+    }
+
     @Test fun lazyNormalizationPreservesExistingImageAndUnknownAttributes() {
         val result = extract(page("<p>$paragraph</p><figure>" +
             "<img src='/original-image?id=1' data-src='/lazy-image?id=2' data-original='/other-image?id=3' data-credit='Credit'>" +

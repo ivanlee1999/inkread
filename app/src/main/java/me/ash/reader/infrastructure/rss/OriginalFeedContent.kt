@@ -1,16 +1,35 @@
 package me.ash.reader.infrastructure.rss
 
+import com.rometools.rome.feed.synd.SyndEntry
 import com.rometools.rome.feed.synd.SyndFeed
 import java.io.IOException
 import java.net.URLDecoder
 import java.util.UUID
+import org.jsoup.Jsoup
+
+// Some Atom publishers emit an empty content element alongside a useful summary.
+// Inspect a copy only. The chosen source keeps its original markup and signed links.
+internal fun String?.usableFeedPart(): String? {
+    val raw = this?.takeUnless { it.isBlank() } ?: return null
+    if (raw.length > 64 * 1024 || '<' !in raw && '&' !in raw && '\u200b' !in raw) return raw
+    val body = Jsoup.parseBodyFragment(raw).body()
+    body.select("script,style,noscript,template,[hidden],[aria-hidden=true]").remove()
+    return raw.takeIf {
+        body.text().any { !it.isWhitespace() && it != '\u200b' && it != '\ufeff' } ||
+            body.selectFirst("img[src],img[srcset],img[data-src],video,audio,iframe,svg") != null
+    }
+}
+
+internal fun SyndEntry.feedBody(): String? {
+    val parts = contents.orEmpty().mapNotNull { it?.value.usableFeedPart() }.distinct()
+    return if (parts.isEmpty()) description?.value.usableFeedPart() else parts.joinToString("\n")
+}
 
 /** Exact source links only: never substitute a newer entry, summary, or fuzzy title match. */
 internal fun originalFeedBody(feed: SyndFeed, sourceUrl: String): String {
     val entry = feed.entries.filter { it.link == sourceUrl }.singleOrNull()
         ?: throw IOException("Original feed content is unavailable for this article")
-    val html = entry.contents.takeIf { it.isNotEmpty() }?.joinToString("\n") { it.value }
-        ?: entry.description?.value
+    val html = entry.feedBody()
     if (html.isNullOrBlank()) throw IOException("Original feed content is unavailable for this article")
     boundedFeedBodyBytes(html)
     return html

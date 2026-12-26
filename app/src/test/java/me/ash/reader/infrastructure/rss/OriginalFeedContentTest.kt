@@ -39,6 +39,18 @@ class OriginalFeedContentTest {
         try { originalFeedBody(feed, target); fail("Expected byte bound") } catch (_: IOException) { }
     }
 
+    @Test fun emptyOrRepeatedAtomPartsUseOneReadableBodyAndPreserveImages() {
+        val article = entry(target, "<p>&nbsp;&#8203;</p>").apply {
+            description = SyndContentImpl().apply { value = "<p>Actual summary 中文</p>" }
+        }
+        val feed = SyndFeedImpl().apply { entries = listOf(article) }
+        assertEquals("<p>Actual summary 中文</p>", originalFeedBody(feed, target))
+        val photo = "<img src='/photo?size=2&amp;crop=1'>"
+        val image = SyndContentImpl().apply { value = photo }
+        article.contents = listOf(SyndContentImpl(), image, image, SyndContentImpl().apply { value = "<p>正文</p>" })
+        assertEquals("$photo\n<p>正文</p>", originalFeedBody(feed, target))
+    }
+
     @Test fun automaticOriginalFetchRejectsPrivateAndTokenizedFeedUrls() {
         listOf("https://example.com/rss", "https://example.com/?feed=rss2").forEach {
             assertFalse(it, isPrivateOriginalFeedUrl(it))

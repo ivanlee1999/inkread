@@ -13,6 +13,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class GoogleReaderResponseTest {
+    @Test fun handlesAlternateServerBodiesWithoutDiscardingRicherSummaries() {
+        fun body(json: String) = com.google.gson.Gson().fromJson(json,
+            me.ash.reader.infrastructure.rss.provider.greader.GoogleReaderDTO.Item::class.java).feedBody()
+        assertEquals("Full text 中文", body("""{"content":{"content":"Full text 中文"}}"""))
+        assertEquals("Text", body("""{"content":"Text","summary":{"content":" "}}"""))
+        assertEquals("Keep", body("""{"content":[],"summary":{"content":"Keep"}}"""))
+        assertEquals("A detailed account", body("""{"summary":{"content":"A detailed account"},"content":{"content":"Teaser"}}"""))
+        assertEquals("<p>A longer article.</p>", body("""{"summary":{"content":"Intro"},"content":{"content":"<p>A longer article.</p>"}}"""))
+    }
+
     @Test fun boundedJsonPreservesUtf8AndBomDecoding() {
         val json = "{\"content\":\"中文报道\"}"
         val bytes = byteArrayOf(0xef.toByte(), 0xbb.toByte(), 0xbf.toByte()) + json.toByteArray()

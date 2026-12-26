@@ -225,21 +225,8 @@ constructor(
         syndEntry: SyndEntry,
         preDate: Date = Date(),
     ): Article {
-        val desc = syndEntry.description?.value
-        val content =
-            syndEntry.contents
-                .takeIf { it.isNotEmpty() }
-                ?.let { it.joinToString("\n") { it.value } }
-        //        Log.i(
-        //            "RLog",
-        //            "request rss:\n" +
-        //                    "name: ${feed.name}\n" +
-        //                    "feedUrl: ${feed.url}\n" +
-        //                    "url: ${syndEntry.link}\n" +
-        //                    "title: ${syndEntry.title}\n" +
-        //                    "desc: ${desc}\n" +
-        //                    "content: ${content}\n"
-        //        )
+        val content = syndEntry.feedBody()
+        val desc = syndEntry.description?.value?.takeUnless { it == content }.usableFeedPart()
         return Article(
             id = accountId.spacerDollar(UUID.randomUUID().toString()),
             accountId = accountId,
@@ -249,7 +236,7 @@ constructor(
                     ?: preDate,
             title = syndEntry.title.decodeHTML() ?: feed.name,
             author = syndEntry.author,
-            rawDescription = content ?: desc ?: "",
+            rawDescription = content.orEmpty(),
             shortDescription = Readability.parseToText(desc ?: content, syndEntry.link).take(280),
             //            fullContent = content,
             img = findThumbnail(syndEntry, syndEntry.link ?: feed.url),

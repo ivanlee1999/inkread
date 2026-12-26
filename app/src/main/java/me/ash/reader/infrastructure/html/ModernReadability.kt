@@ -88,7 +88,9 @@ class ModernReadability(private val limits: Limits = Limits()) {
                     script.remove()
                 }
             }
-            document.select("style").remove()
+            // Remove non-editorial UI before it can outscore a short story. Access
+            // decisions are made on the original page by ArticleExtractionPreparation.
+            document.select("style,template,nav,[role=navigation],[role=toolbar],[role=menu]").remove()
             normalizeLazyImages(document, budget)
             resolveUrls(document, baseUri, finalUrl, budget)
             document.outputSettings()
@@ -198,18 +200,23 @@ class ModernReadability(private val limits: Limits = Limits()) {
             val source = image.attr("src").trim()
             if (source.isNotEmpty() && !source.equals("null", ignoreCase = true) &&
                 !TINY_RASTER_PLACEHOLDER.matches(source)) continue
-            val lazySource = LAZY_IMAGE_ATTRIBUTES.firstNotNullOfOrNull { attribute ->
-                val value = image.attr(attribute).trim()
+            fun resolved(value: String): String? =
                 if (value.isEmpty() || value.equals("null", ignoreCase = true) ||
                     value.any { it <= '\u001f' || it == '\u007f' }) null
                 else if (value.toHttpUrlOrNull() != null) value // Preserve signed absolute URLs.
                 else image.baseUri().toHttpUrlOrNull()?.resolve(value)?.toString()
-            } ?: continue
+            val responsive = listOf("srcset", "data-srcset", "data-lazy-srcset")
+                .firstNotNullOfOrNull { attribute -> image.attr(attribute).takeIf(String::isNotBlank) }
+            val lazySource = LAZY_IMAGE_ATTRIBUTES.firstNotNullOfOrNull { resolved(image.attr(it).trim()) }
+                ?: responsive?.takeIf { it.length <= 16 * 1024 }
+                    ?.let { me.ash.reader.infrastructure.rss.imageSourceSetUrls(it) }
+                    ?.firstNotNullOfOrNull { budget.check(); resolved(it) }
+                ?: continue
             image.attr("src", lazySource)
             // Having src makes Mozilla skip its lazy-image loop. Preserve the responsive
             // alternative that loop would otherwise promote, including extensionless URLs.
-            if (image.attr("srcset").isBlank() && image.attr("data-srcset").isNotBlank()) {
-                image.attr("srcset", image.attr("data-srcset"))
+            if (image.attr("srcset").isBlank() && responsive != null) {
+                image.attr("srcset", responsive)
             }
         }
     }

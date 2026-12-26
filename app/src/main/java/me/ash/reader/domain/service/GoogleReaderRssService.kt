@@ -713,9 +713,11 @@ constructor(
                     val fetchedItems = result.items
                     if (fetchedItems == null) return@async emptyList()
                     fetchedItems.fastFilteredMap(
-                        predicate = { it.id?.isValidItemId() == true },
+                        predicate = { it.id?.isValidItemId() == true && !it.origin?.streamId?.ofFeedStreamIdToId().isNullOrBlank() },
                         transform = {
                             val articleId = it.id!!.shortId
+                            val body = it.feedBody()
+                            val articleUrl = findArticleURL(it)
                             Article(
                                 id = accountId.spacerDollar(articleId),
                                 date =
@@ -724,15 +726,10 @@ constructor(
                                         ?.takeIf { !it.isFuture(currentDate) } ?: currentDate,
                                 title = it.title.decodeHTML() ?: context.getString(R.string.empty),
                                 author = it.author,
-                                rawDescription = it.summary?.content ?: "",
-                                shortDescription =
-                                    Readability.parseToText(it.summary?.content, findArticleURL(it))
-                                        .take(280),
-                                //                        fullContent = it.summary?.content
-                                // ?:
-                                // "",
-                                img = rssHelper.findThumbnail(it.summary?.content, findArticleURL(it)),
-                                link = findArticleURL(it),
+                                rawDescription = body.orEmpty(),
+                                shortDescription = Readability.parseToText(body, articleUrl).take(280),
+                                img = rssHelper.findThumbnail(body, articleUrl),
+                                link = articleUrl,
                                 feedId =
                                     accountId.spacerDollar(
                                         it.origin?.streamId?.ofFeedStreamIdToId()!!
@@ -772,8 +769,8 @@ constructor(
     }
 
     private fun findArticleURL(it: GoogleReaderDTO.Item) =
-        it.canonical?.firstOrNull()?.href
-            ?: it.alternate?.firstOrNull()?.href
+        it.canonical?.firstNotNullOfOrNull { link -> link.href?.takeIf(String::isNotBlank) }
+            ?: it.alternate?.firstNotNullOfOrNull { link -> link.href?.takeIf(String::isNotBlank) }
             ?: it.origin?.htmlUrl
             ?: ""
 
